@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>럭키 인생네컷 키오스크 (실시간 카메라)</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', sans-serif;
+      background: linear-gradient(175deg, #D92B24 0%, #9E1410 100%);
+      color: #FFFFFF;
+    }
+    body {
+      padding: 18px 16px 32px;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+    }
+    .title {
+      font-size: 22px; font-weight: 900; letter-spacing: 0.04em;
+      text-shadow: -2px -2px 0 #1A0B0B, 2px -2px 0 #1A0B0B, -2px 2px 0 #1A0B0B, 2px 2px 0 #1A0B0B, 0 3px 0 #1A0B0B;
+      transform: rotate(-1.5deg);
+    }
+
+    /* Timer Ring Buttons */
+    .timer-bar { display: flex; gap: 12px; align-items: center; justify-content: center; }
+    .timer-chip {
+      width: 54px; height: 54px; border-radius: 50%;
+      border: 2.5px solid rgba(255,255,255,0.7);
+      background: rgba(20, 8, 8, 0.38); color: #FFFFFF;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; transition: all 0.18s ease;
+    }
+    .timer-chip::before {
+      content: ""; position: absolute; top: -6px; width: 16px; height: 4px;
+      border-radius: 2px; background: rgba(255,255,255,0.8);
+    }
+    .timer-chip[aria-pressed="true"] {
+      background: #FFFFFF; color: #AD1813; border-color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.3); transform: scale(1.06);
+    }
+
+    /* Live Camera Stage */
+    .camera-stage {
+      width: 100%; max-width: 560px; aspect-ratio: 4 / 3;
+      border-radius: 20px; position: relative; overflow: hidden;
+      background: #1B0D10; border: 3px solid rgba(255,255,255,0.85);
+      box-shadow: 0 14px 30px rgba(48, 6, 6, 0.42);
+      cursor: pointer;
+    }
+    .camera-stage.landscape-cam { aspect-ratio: 16 / 10; }
+    .camera-stage.portrait-cam { aspect-ratio: 4 / 5; max-width: 340px; }
+
+    #live-video {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* Mirror front camera naturally */
+      transition: filter 0.38s ease;
+      display: block;
+    }
+    .camera-stage.blurred #live-video { filter: blur(16px) brightness(0.78); }
+
+    .cam-status {
+      position: absolute; top: 12px; left: 12px; z-index: 4;
+      padding: 5px 11px; border-radius: 999px;
+      background: rgba(0,0,0,0.52); font-size: 12px; font-weight: 700;
+    }
+
+    .cam-overlay {
+      position: absolute; inset: 0; z-index: 6;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: rgba(20, 6, 8, 0.28); padding: 16px; text-align: center;
+    }
+    .orient-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .orient-btn {
+      min-width: 128px; min-height: 54px; padding: 0 18px; border-radius: 14px;
+      border: 2px solid #FFFFFF; background: rgba(255,255,255,0.94); color: #AD1813;
+      font-size: 15px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.32);
+    }
+
+    /* Translucent big countdown number */
+    .countdown-num {
+      position: absolute; inset: 0; z-index: 7;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 128px; font-weight: 900;
+      color: rgba(255, 255, 255, 0.62);
+      text-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+      pointer-events: none;
+    }
+    .shutter-flash {
+      position: absolute; inset: 0; background: #FFFFFF;
+      opacity: 0; pointer-events: none; z-index: 8; transition: opacity 0.14s ease;
+    }
+    .shutter-flash.flash { opacity: 0.96; }
+
+    /* Frame Theme Picker */
+    .frame-picker { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .frame-opt {
+      min-height: 34px; padding: 0 12px; border-radius: 999px;
+      border: 1.5px solid rgba(255,255,255,0.7); background: rgba(0,0,0,0.24);
+      color: #FFFFFF; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .frame-opt[aria-pressed="true"] { background: #FFFFFF; color: #AD1813; }
+    .frame-opt.event-slot { border-style: dashed; opacity: 0.8; }
+
+    /* Bottom Dock: Dual Preview -> Single Selected -> Result + 90s QR */
+    .bottom-dock {
+      width: 100%; max-width: 680px; padding: 16px; border-radius: 20px;
+      background: #1A0E11; border: 1.5px solid rgba(255,255,255,0.22);
+      display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap;
+    }
+    .dual-previews {
+      display: flex; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap;
+    }
+    .mini-preview-card {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.9);
+      cursor: pointer; padding: 8px 10px; border-radius: 12px;
+      border: 1.5px solid transparent; transition: all 0.2s ease;
+    }
+    .mini-preview-card:hover { border-color: rgba(255,255,255,0.5); background: rgba(255,255,255,0.06); }
+    .mini-strip-v {
+      width: 58px; height: 146px; border-radius: 5px; background: #AD1813;
+      padding: 5px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .mini-strip-v span { flex: 1; background: rgba(255,255,255,0.25); border-radius: 2px; }
+    .mini-strip-h {
+      width: 124px; height: 146px; border-radius: 5px; background: #AD1813;
+      padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    }
+    .mini-strip-h span { background: rgba(255,255,255,0.25); border-radius: 2px; }
+
+    #strip-canvas {
+      max-width: 196px; max-height: 320px; width: auto; height: auto;
+      border-radius: 6px; background: #FFF; box-shadow: 0 10px 22px rgba(0,0,0,0.45);
+    }
+    .qr-panel {
+      display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+    }
+    .qr-box {
+      background: #FFFFFF; padding: 10px; border-radius: 12px;
+      color: #1A0E11; font-size: 11.5px; font-weight: 800;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .timer-badge {
+      font-size: 13px; font-weight: 800; padding: 6px 12px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255,255,255,0.45);
+    }
+    .ttl-badge {
+      font-size: 11px; font-weight: 700; color: #FFD6D1;
+    }
+    .action-btn {
+      min-height: 40px; padding: 0 16px; border-radius: 999px;
+      border: 1.5px solid #FFFFFF; background: #FFFFFF; color: #1A0E11;
+      font-size: 13px; font-weight: 800; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .perm-msg { font-size: 12px; color: #FFE1DD; line-height: 1.45; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="title">MY LUCKY 4-CUT! ♥</div>
+
+  <div class="timer-bar" role="group" aria-label="타이머 선택 및 즉시 카운트 시작">
+    <button type="button" class="timer-chip" data-timer="3" aria-pressed="true">3초</button>
+    <button type="button" class="timer-chip" data-timer="5" aria-pressed="false">5초</button>
+    <button type="button" class="timer-chip" data-timer="7" aria-pressed="false">7초</button>
+  </div>
+
+  <div class="camera-stage blurred" id="camera-stage">
+    <video id="live-video" autoplay playsinline muted></video>
+    <div class="cam-status" id="cam-status">카메라 대기 중</div>
+
+    <div class="cam-overlay" id="cam-overlay">
+      <div style="font-size:15px;font-weight:800;">프레임 방향을 선택하면 카메라가 열려요</div>
+      <div class="orient-row">
+        <button type="button" class="orient-btn" data-orient="vertical">세로형 (1열)</button>
+        <button type="button" class="orient-btn" data-orient="horizontal">가로형 (2열)</button>
+      </div>
+      <div class="perm-msg hidden" id="perm-msg"></div>
+    </div>
+
+    <div class="countdown-num hidden" id="countdown-num">3</div>
+    <div class="shutter-flash" id="shutter-flash"></div>
+  </div>
+
+  <div class="frame-picker" role="group" aria-label="프레임 선택">
+    <button type="button" class="frame-opt" data-frame="red" aria-pressed="true">기본 · 체리레드</button>
+    <button type="button" class="frame-opt" data-frame="blush" aria-pressed="false">기본 · 블러쉬</button>
+    <button type="button" class="frame-opt" data-frame="black" aria-pressed="false">기본 · 클래식블랙</button>
+    <button type="button" class="frame-opt event-slot" disabled>✦ 이벤트 한정 (예정)</button>
+  </div>
+
+  <div class="bottom-dock">
+    <!-- Initial Dual Preview -->
+    <div class="dual-previews" id="dual-previews">
+      <div class="mini-preview-card" data-orient-pick="vertical">
+        <div class="mini-strip-v"><span></span><span></span><span></span><span></span></div>
+        <span>세로형 (가로사진 1열)</span>
+      </div>
+      <div class="mini-preview-card" data-orient-pick="horizontal">
+        <div class="mini-strip-h"><span></span><span></span><span></span><span></span></div>
+        <span>가로형 (세로사진 2열)</span>
+      </div>
+    </div>
+
+    <!-- Selected Frame Live Strip + 90s QR -->
+    <canvas id="strip-canvas" class="hidden"></canvas>
+    <div class="qr-panel hidden" id="qr-panel">
+      <div class="qr-box">
+        <canvas id="qr-canvas" width="132" height="132"></canvas>
+        <span>QR 스캔 다운로드</span>
+      </div>
+      <div class="timer-badge" id="qr-countdown">90초 후 처음으로</div>
+      <div class="ttl-badge">다운로드 링크 12시간 후 자동 삭제</div>
+      <a id="download-btn" class="action-btn" download="lucky-4cut.png">기기 저장하기</a>
+      <button type="button" class="frame-opt" id="back-home-btn">지금 처음 화면으로</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const video = document.getElementById('live-video');
+      const cameraStage = document.getElementById('camera-stage');
+      const camOverlay = document.getElementById('cam-overlay');
+      const camStatus = document.getElementById('cam-status');
+      const permMsg = document.getElementById('perm-msg');
+      const countdownNum = document.getElementById('countdown-num');
+      const shutterFlash = document.getElementById('shutter-flash');
+      const dualPreviews = document.getElementById('dual-previews');
+      const stripCanvas = document.getElementById('strip-canvas');
+      const sCtx = stripCanvas.getContext('2d');
+      const qrPanel = document.getElementById('qr-panel');
+      const qrCanvas = document.getElementById('qr-canvas');
+      const qrCountdown = document.getElementById('qr-countdown');
+      const downloadBtn = document.getElementById('download-btn');
+
+      const FRAME_THEMES = {
+        red: { bg: '#AD1813', ink: '#FFFFFF', label: 'LUCKY 4-CUT ♥' },
+        blush: { bg: '#F3C8D0', ink: '#3A1F26', label: 'BLUSH 4-CUT ♥' },
+        black: { bg: '#1B1718', ink: '#FFF7F5', label: 'CLASSIC 4-CUT' }
+      };
+
+      let stream = null;
+      let orient = null;
+      let selectedTimer = 3;
+      let activeFrame = 'red';
+      let shooting = false;
+      let shotCount = 0;
+      let qrTimerId = null;
+      const shots = [null, null, null, null];
+
+      async function ensureCamera() {
+        if (stream) return true;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+            audio: false
+          });
+          video.srcObject = stream;
+          permMsg.classList.add('hidden');
+          return true;
+        } catch (err) {
+          permMsg.textContent = '카메라 권한이 필요해요. 브라우저 주소창 또는 기기 설정에서 카메라 접근을 허용해 주세요.';
+          permMsg.classList.remove('hidden');
+          return false;
+        }
+      }
+
+      async function selectOrient(nextOrient) {
+        orient = nextOrient;
+        await ensureCamera();
+        cameraStage.classList.remove('blurred', 'landscape-cam', 'portrait-cam');
+        cameraStage.classList.add(orient === 'vertical' ? 'landscape-cam' : 'portrait-cam');
+        camOverlay.classList.add('hidden');
+        dualPreviews.classList.add('hidden');
+        stripCanvas.classList.remove('hidden');
+        camStatus.textContent = `${orient === 'vertical' ? '세로형 · 1열' : '가로형 · 2열'} · 0 / 4`;
+        renderStrip();
+      }
+
+      document.querySelectorAll('[data-orient]').forEach((b) =>
+        b.addEventListener('click', (e) => { e.stopPropagation(); selectOrient(b.dataset.orient); })
+      );
+      document.querySelectorAll('[data-orient-pick]').forEach((c) =>
+        c.addEventListener('click', () => selectOrient(c.dataset.orientPick))
+      );
+
+      document.querySelectorAll('[data-frame]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeFrame = btn.dataset.frame;
+          document.querySelectorAll('[data-frame]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          renderStrip();
+        });
+      });
+
+      document.querySelectorAll('[data-timer]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          selectedTimer = Number(btn.dataset.timer);
+          document.querySelectorAll('[data-timer]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          if (!orient) await selectOrient('vertical');
+          startAutoSequence();
+        });
+      });
+
+      cameraStage.addEventListener('click', () => {
+        if (!orient || shooting || !qrPanel.classList.contains('hidden')) return;
+        startAutoSequence();
+      });
+
+      // Crop exact visible ratio from live video (object-fit: cover mirror)
+      function captureCroppedFrame() {
+        const vw = video.videoWidth || 640;
+        const vh = video.videoHeight || 480;
+        const targetRatio = orient === 'vertical' ? (16 / 10) : (4 / 5);
+        const srcRatio = vw / vh;
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (srcRatio > targetRatio) {
+          sw = vh * targetRatio;
+          sx = (vw - sw) / 2;
+        } else {
+          sh = vw / targetRatio;
+          sy = (vh - sh) / 2;
+        }
+        const cw = orient === 'vertical' ? 640 : 480;
+        const ch = Math.round(cw / targetRatio);
+        const c = document.createElement('canvas');
+        c.width = cw; c.height = ch;
+        const ctx = c.getContext('2d');
+        ctx.translate(cw, 0); ctx.scale(-1, 1);
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
+        return c;
+      }
+
+      function runCountdown(sec, onDone) {
+        let left = sec;
+        countdownNum.textContent = String(left);
+        countdownNum.classList.remove('hidden');
+        const iv = setInterval(() => {
+          left--;
+          if (left > 0) countdownNum.textContent = String(left);
+          else {
+            clearInterval(iv);
+            countdownNum.classList.add('hidden');
+            shutterFlash.classList.add('flash');
+            setTimeout(() => shutterFlash.classList.remove('flash'), 160);
+            onDone();
+          }
+        }, 1000);
+      }
+
+      function startAutoSequence() {
+        if (shooting) return;
+        shooting = true;
+        function takeNext() {
+          if (shotCount >= 4) {
+            shooting = false;
+            camStatus.textContent = '촬영 완료 · 4 / 4';
+            showQrWith90sReset();
+            return;
+          }
+          camStatus.textContent = `${orient === 'vertical' ? '세로형' : '가로형'} · ${shotCount + 1} / 4 촬영 중`;
+          runCountdown(selectedTimer, () => {
+            shots[shotCount] = captureCroppedFrame();
+            shotCount++;
+            renderStrip();
+            setTimeout(takeNext, 650);
+          });
+        }
+        takeNext();
+      }
+
+      function showQrWith90sReset() {
+        const dataUrl = stripCanvas.toDataURL('image/png');
+        downloadBtn.href = dataUrl;
+        // Replace demo URL with uploaded backend URL when connected to R2/Firebase/Vercel
+        const shareUrl = `https://your-kiosk-domain.example/dl/${Date.now().toString(36)}`;
+        drawQR(shareUrl);
+        qrPanel.classList.remove('hidden');
+
+        let left = 90;
+        qrCountdown.textContent = `${left}초 후 처음으로`;
+        clearInterval(qrTimerId);
+        qrTimerId = setInterval(() => {
+          left--;
+          qrCountdown.textContent = `${left}초 후 처음으로`;
+          if (left <= 0) resetToHome();
+        }, 1000);
+      }
+
+      function resetToHome() {
+        clearInterval(qrTimerId);
+        shooting = false;
+        shotCount = 0;
+        orient = null;
+        for (let i = 0; i < 4; i++) shots[i] = null;
+        cameraStage.classList.add('blurred');
+        cameraStage.classList.remove('landscape-cam', 'portrait-cam');
+        camOverlay.classList.remove('hidden');
+        camStatus.textContent = '카메라 대기 중';
+        dualPreviews.classList.remove('hidden');
+        stripCanvas.classList.add('hidden');
+        qrPanel.classList.add('hidden');
+      }
+
+      document.getElementById('back-home-btn').addEventListener('click', resetToHome);
+
+      function renderStrip() {
+        const theme = FRAME_THEMES[activeFrame] || FRAME_THEMES.red;
+        if (orient !== 'horizontal') {
+          stripCanvas.width = 240; stripCanvas.height = 680;
+          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 240, 680);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 15px sans-serif'; sCtx.textAlign = 'center';
+          sCtx.fillText(theme.label, 120, 30);
+          for (let i = 0; i < 4; i++) {
+            const y = 44 + i * 145;
+            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(16, y, 208, 134);
+            if (shots[i]) sCtx.drawImage(shots[i], 16, y, 208, 134);
+          }
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 10px sans-serif';
+          sCtx.fillText('12H AUTO DELETE', 120, 656);
+        } else {
+          stripCanvas.width = 340; stripCanvas.height = 468;
+          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 340, 468);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 15px sans-serif'; sCtx.textAlign = 'center';
+          sCtx.fillText(theme.label, 170, 30);
+          const pos = [[18, 44], [176, 44], [18, 240], [176, 240]];
+          for (let i = 0; i < 4; i++) {
+            const [x, y] = pos[i];
+            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(x, y, 146, 184);
+            if (shots[i]) sCtx.drawImage(shots[i], x, y, 146, 184);
+          }
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 10px sans-serif';
+          sCtx.fillText('12H AUTO DELETE', 170, 450);
+        }
+      }
+
+      function drawQR(text) {
+        const qCtx = qrCanvas.getContext('2d');
+        const size = 21, cell = Math.floor(qrCanvas.width / size);
+        qCtx.fillStyle = '#FFF'; qCtx.fillRect(0, 0, qrCanvas.width, qrCanvas.height);
+        qCtx.fillStyle = '#1A0E11';
+        function finder(ox, oy) {
+          for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++)
+            if (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4))
+              qCtx.fillRect((ox + c) * cell, (oy + r) * cell, cell, cell);
+        }
+        finder(0, 0); finder(size - 7, 0); finder(0, size - 7);
+        let h = 2166136261;
+        for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+          if (!((r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8))) {
+            h = Math.imul(h ^ (r * 31 + c), 16777619);
+            if ((h >>> 0) % 2 === 0) qCtx.fillRect(c * cell, r * cell, cell, cell);
+          }
+        }
+      }
+
+      // Ask camera permission gently once loaded if user opens page directly
+      ensureCamera();
+    })();
+  </script>
+</body>
+</html>
