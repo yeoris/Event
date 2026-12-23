@@ -1,0 +1,30 @@
+# LUCKY 4-CUT Worker + Workers KV 설정 (신용카드 등록 없는 무료 구성)
+# 배포: 이 폴더에서 `npx wrangler deploy`
+name = "lucky-4cut-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# *.workers.dev 주소로 바로 배포 (기본값)
+workers_dev = true
+
+# Workers KV 네임스페이스 바인딩 (R2 와 달리 결제수단 등록이 필요 없습니다)
+# 아래 id 는 `npx wrangler kv namespace create PHOTOS` 출력값으로 바꿔 주세요.
+[[kv_namespaces]]
+binding = "PHOTOS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+# CORS 허용 출처.
+# "*" 이면 모든 출처를 허용합니다.
+# 특정 출처만 허용하려면 쉼표로 구분해 적으세요. 예: "https://yeoris.github.io"
+# (값과 관계없이 https://yeoris.github.io 와 http://localhost:* 는 항상 허용됩니다.)
+ALLOWED_ORIGIN = "*"
+
+# 업로드 응답의 url/imageUrl 에 넣을 공개 주소(커스텀 도메인 등)를 직접 지정할 때만 채우세요.
+# 비워 두면 요청이 들어온 Worker 주소(https://lucky-4cut-worker.<subdomain>.workers.dev)를 그대로 사용합니다.
+PUBLIC_BASE_URL = ""
+
+# 커스텀 도메인을 연결할 때 주석을 풀고 본인 도메인으로 바꾸세요.
+# routes = [
+#   { pattern = "4cut.example.com", custom_domain = true }
+# ]

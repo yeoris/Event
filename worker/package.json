@@ -1,0 +1,16 @@
+{
+  "name": "lucky-4cut-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LUCKY 4-CUT 12-hour auto-deleting photo backend (Cloudflare Worker + Workers KV)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "dry-run": "wrangler deploy --dry-run --outdir dist",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
