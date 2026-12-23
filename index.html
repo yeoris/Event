@@ -248,9 +248,9 @@
       // Cloudflare Worker + Workers KV 백엔드 주소 (끝에 / 없이).
       // 비어 있으면 업로드하지 않고 "연동 대기 중 · 서버 주소 미설정" 배지와 함께 이벤트 페이지 QR을 보여 줍니다.
       const UPLOAD_API_BASE = "https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev";
-      // 사진 내보내기 설정: 3× HD 합성 캔버스(세로 720×2040, 가로 1020×1404) + JPEG 90% 품질
+      // 사진 내보내기 설정: 인화급 4.5× HD 합성 캔버스(세로 1080×3060, 가로 1440×1982) + JPEG 95% 품질
       const EXPORT_MIME = 'image/jpeg';
-      const EXPORT_QUALITY = 0.90;
+      const EXPORT_QUALITY = 0.95;
       const QR_FALLBACK_URL = "https://yeoris.github.io/Event/";
 
       const video = document.getElementById('live-video');
@@ -291,32 +291,80 @@
       let qrUploadAbort = null;
       const shots = [null, null, null, null];
 
+      // 모바일·태블릿 브라우저는 요청 해상도에 따라 getUserMedia를 거절(OverconstrainedError)할 수 있어
+      // 고해상도 → 표준 해상도 → 기본 카메라 순으로 단계적으로 낮춰 어떤 기기에서도 카메라가 열리게 한다.
+      const CAMERA_CONSTRAINT_ATTEMPTS = [
+        { video: { facingMode: 'user', width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 } }, audio: false },
+        { video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+        { video: { facingMode: 'user' }, audio: false }
+      ];
+
+      function isCameraPermissionError(err) {
+        const name = err && err.name;
+        return name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError';
+      }
+
+      let cameraPromise = null;
+
       async function ensureCamera() {
         if (stream) return true;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
-            audio: false
-          });
-          video.srcObject = stream;
-          permMsg.classList.add('hidden');
-          return true;
-        } catch (err) {
+        if (cameraPromise) return cameraPromise;
+        cameraPromise = (async () => {
+          let lastErr = null;
+          for (const constraints of CAMERA_CONSTRAINT_ATTEMPTS) {
+            try {
+              stream = await navigator.mediaDevices.getUserMedia(constraints);
+              video.srcObject = stream;
+              permMsg.classList.add('hidden');
+              return true;
+            } catch (err) {
+              lastErr = err;
+              if (isCameraPermissionError(err)) break;
+              console.warn('[LUCKY 4-CUT] 카메라 제약 조건 재시도:', err && (err.name || err.message || err));
+            }
+          }
           permMsg.textContent = '카메라 권한이 필요해요. 브라우저 주소창 또는 기기 설정에서 카메라 접근을 허용해 주세요.';
           permMsg.classList.remove('hidden');
           return false;
+        })();
+        try {
+          return await cameraPromise;
+        } finally {
+          cameraPromise = null;
         }
+      }
+
+      function waitForVideoMetadata() {
+        if (video.readyState >= 1 && video.videoWidth > 0) return Promise.resolve();
+        if (typeof video.addEventListener !== 'function') return Promise.resolve();
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            if (typeof video.removeEventListener === 'function') video.removeEventListener('loadedmetadata', finish);
+            resolve();
+          };
+          video.addEventListener('loadedmetadata', finish);
+          setTimeout(finish, 1500);
+        });
+      }
+
+      function camStatusWithResolution(baseText) {
+        const w = video.videoWidth, h = video.videoHeight;
+        return (w > 0 && h > 0) ? `${baseText} (${w}×${h})` : baseText;
       }
 
       async function selectOrient(nextOrient) {
         orient = nextOrient;
-        await ensureCamera();
+        const cameraReady = await ensureCamera();
+        if (cameraReady) await waitForVideoMetadata();
         cameraStage.classList.remove('blurred', 'landscape-cam', 'portrait-cam');
         cameraStage.classList.add(orient === 'vertical' ? 'landscape-cam' : 'portrait-cam');
         camOverlay.classList.add('hidden');
         dualPreviews.classList.add('hidden');
         stripCanvas.classList.remove('hidden');
-        camStatus.textContent = `${orient === 'vertical' ? '세로형 · 1열' : '가로형 · 2열'} · 0 / 4`;
+        camStatus.textContent = camStatusWithResolution(`${orient === 'vertical' ? '세로형 · 1열' : '가로형 · 2열'} · 0 / 4`);
         renderStrip();
       }
 
@@ -349,7 +397,7 @@
         startAutoSequence();
       });
 
-      // Crop exact visible ratio from live video (object-fit: cover mirror) — HD 3× capture
+      // Crop exact visible ratio from live video (object-fit: cover mirror) — print HD capture
       function captureCroppedFrame() {
         const vw = video.videoWidth || 1280;
         const vh = video.videoHeight || 720;
@@ -363,8 +411,8 @@
           sh = vw / targetRatio;
           sy = (vh - sh) / 2;
         }
-        // 목표 HD 해상도(세로 1280×800, 가로 960×1200) — 카메라 원본이 더 작으면 원본 픽셀 폭에 맞춰 캡
-        const desiredCw = orient === 'vertical' ? 1280 : 960;
+        // 목표 인화급 HD 해상도(세로 1600×1000, 가로 1200×1500) — 카메라 원본이 더 작으면 원본 픽셀 폭에 맞춰 캡
+        const desiredCw = orient === 'vertical' ? 1600 : 1200;
         const cw = Math.max(1, Math.min(desiredCw, Math.round(sw)));
         const ch = Math.round(cw / targetRatio);
         const c = document.createElement('canvas');
@@ -400,11 +448,11 @@
         function takeNext() {
           if (shotCount >= 4) {
             shooting = false;
-            camStatus.textContent = '촬영 완료 · 4 / 4';
+            camStatus.textContent = camStatusWithResolution('촬영 완료 · 4 / 4');
             showQrWith90sReset();
             return;
           }
-          camStatus.textContent = `${orient === 'vertical' ? '세로형' : '가로형'} · ${shotCount + 1} / 4 촬영 중`;
+          camStatus.textContent = camStatusWithResolution(`${orient === 'vertical' ? '세로형' : '가로형'} · ${shotCount + 1} / 4 촬영 중`);
           runCountdown(selectedTimer, () => {
             shots[shotCount] = captureCroppedFrame();
             shotCount++;
@@ -416,7 +464,7 @@
       }
 
       function showQrWith90sReset() {
-        // 고화질 JPEG 90% (720×2040 / 1020×1404 3× HD 합성)
+        // 고화질 JPEG 95% (1080×3060 / 1440×1982 인화급 4.5× HD 합성)
         const dataUrl = stripCanvas.toDataURL(EXPORT_MIME, EXPORT_QUALITY);
         downloadBtn.href = dataUrl;
         qrPanel.classList.remove('hidden');
@@ -706,36 +754,41 @@
         }
       }
 
-      // 3× HD 합성 캔버스 (원본 240×680 / 340×468 디자인의 3배 좌표·글꼴)
+      // 인화급 4.5× HD 합성 캔버스 (원본 240×680 / 340×468 디자인의 4.5배 좌표·글꼴)
       function renderStrip() {
         const theme = FRAME_THEMES[activeFrame] || FRAME_THEMES.red;
         if (orient !== 'horizontal') {
-          // 세로형 (1열): 720 × 2040
-          stripCanvas.width = 720; stripCanvas.height = 2040;
-          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 720, 2040);
-          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 45px sans-serif'; sCtx.textAlign = 'center';
-          sCtx.fillText(theme.label, 360, 90);
+          // 세로형 (1열): 1080 × 3060
+          stripCanvas.width = 1080; stripCanvas.height = 3060;
+          // 캔버스 크기를 바꾸면 컨텍스트 상태가 초기화되므로 리사이즈 직후에 설정한다.
+          sCtx.imageSmoothingEnabled = true;
+          sCtx.imageSmoothingQuality = 'high';
+          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 1080, 3060);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 68px sans-serif'; sCtx.textAlign = 'center';
+          sCtx.fillText(theme.label, 540, 135);
           for (let i = 0; i < 4; i++) {
-            const y = 132 + i * 435;
-            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(48, y, 624, 402);
-            if (shots[i]) sCtx.drawImage(shots[i], 48, y, 624, 402);
+            const y = 198 + i * 653;
+            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(72, y, 936, 603);
+            if (shots[i]) sCtx.drawImage(shots[i], 72, y, 936, 603);
           }
-          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 30px sans-serif';
-          sCtx.fillText('12H AUTO DELETE', 360, 1968);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 45px sans-serif';
+          sCtx.fillText('12H AUTO DELETE', 540, 2952);
         } else {
-          // 가로형 (2열): 1020 × 1404
-          stripCanvas.width = 1020; stripCanvas.height = 1404;
-          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 1020, 1404);
-          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 45px sans-serif'; sCtx.textAlign = 'center';
-          sCtx.fillText(theme.label, 510, 90);
-          const pos = [[54, 132], [528, 132], [54, 720], [528, 720]];
+          // 가로형 (2열): 1440 × 1982
+          stripCanvas.width = 1440; stripCanvas.height = 1982;
+          sCtx.imageSmoothingEnabled = true;
+          sCtx.imageSmoothingQuality = 'high';
+          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 1440, 1982);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 64px sans-serif'; sCtx.textAlign = 'center';
+          sCtx.fillText(theme.label, 720, 128);
+          const pos = [[76, 186], [746, 186], [76, 1014], [746, 1014]];
           for (let i = 0; i < 4; i++) {
             const [x, y] = pos[i];
-            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(x, y, 438, 552);
-            if (shots[i]) sCtx.drawImage(shots[i], x, y, 438, 552);
+            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(x, y, 618, 780);
+            if (shots[i]) sCtx.drawImage(shots[i], x, y, 618, 780);
           }
-          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 30px sans-serif';
-          sCtx.fillText('12H AUTO DELETE', 510, 1350);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 42px sans-serif';
+          sCtx.fillText('12H AUTO DELETE', 720, 1906);
         }
       }
 
