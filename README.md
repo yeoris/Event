@@ -10,20 +10,22 @@ GitHub Pages 주소(`https://yeoris.github.io/Event/`)를 태블릿·휴대폰 �
 
 ## 휴대폰 다운로드 QR (Cloudflare Worker + Workers KV, 신용카드 불필요)
 
-`worker/` 폴더에 12시간 자동 삭제 백엔드가 들어 있습니다.
+`worker/` 폴더에 12시간 자동 삭제 백엔드가 들어 있으며, 아래 주소로 배포되어 있습니다.
 
-1. `worker/README.md` 순서대로 배포합니다. (Workers 무료 플랜 + KV 무료 한도, 결제수단 등록 없음)
-   - `npx wrangler kv namespace create PHOTOS` → 나온 id를 `worker/wrangler.toml`에 붙여넣기
-   - `npx wrangler deploy`
-2. 배포된 Worker 주소를 `index.html`의 `<script>` 맨 위 상수에 넣습니다:
+- Worker: `https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev`
+- Workers KV 네임스페이스 `PHOTOS`: `e5e82d8167a74777bd65810cd2852dbd` (`worker/wrangler.toml`에 설정됨)
 
-```js
-const UPLOAD_API_BASE = "https://lucky-4cut-worker.<your-subdomain>.workers.dev";
-```
+`index.html`에는 위 Worker 주소가 `UPLOAD_API_BASE`로 이미 연결되어 있습니다.
+
+### 고화질 촬영·저장 (3× HD + JPEG 90%)
+
+- 카메라 캡처 크롭: 세로 `1280×800` / 가로 `960×1200` (원본이 더 작으면 원본 픽셀 폭에 맞게 자동 캡)
+- 합성 스트립: 세로형 `720×2040`, 가로형 `1020×1404` (기존 디자인의 3배 좌표·글꼴)
+- 내보내기: `image/jpeg`, 품질 `0.90` — `기기 저장하기`는 `lucky-4cut.jpg`, 업로드도 같은 JPEG
 
 ### 동작 방식
 
-- **`UPLOAD_API_BASE`가 설정된 경우**: 촬영한 4컷 PNG를 Worker(`POST /api/upload`)로 업로드 → KV(`PHOTOS`, 키 `img:{id}`, `expirationTtl: 43200` = 정확히 12시간)에 저장 → 받은 `/dl/{id}` 주소로 **실제 스캔 가능한 QR**을 그립니다.
+- **`UPLOAD_API_BASE`가 설정된 경우**: 촬영한 4컷 JPEG를 Worker(`POST /api/upload`)로 업로드 → KV(`PHOTOS`, 키 `img:{id}`, `expirationTtl: 43200` = 정확히 12시간)에 저장 → 받은 `/dl/{id}` 주소로 **실제 스캔 가능한 QR**을 그립니다. Worker는 JPEG 매직 바이트를 감지해 `Content-Type: image/jpeg`와 `lucky-4cut.jpg` 파일명으로 내려줍니다.
   - 휴대폰으로 스캔하면 미리보기 + **사진 저장하기 (다운로드)** 버튼 + 남은 시간 카운트다운이 있는 페이지가 열립니다.
   - 사진과 링크는 **12시간 후 자동 삭제**됩니다. (KV TTL + Worker의 `expiresAt` 이중 검사)
   - 업로드 실패 시 **QR 다시 만들기** 버튼과 안내 문구가 뜨고, **기기 저장하기**는 그대로 동작합니다.
@@ -38,4 +40,4 @@ const UPLOAD_API_BASE = "https://lucky-4cut-worker.<your-subdomain>.workers.dev"
 
 - 실시간 카메라는 `getUserMedia` API를 사용하므로 HTTPS 환경에서만 동작합니다.
 - `UPLOAD_API_BASE`가 비어 있으면 사진은 브라우저 안에서만 처리되며 어디에도 업로드되지 않습니다.
-- `UPLOAD_API_BASE`를 설정하면 촬영한 4컷 PNG만 Worker의 KV로 업로드되며, 12시간 뒤 자동으로 삭제됩니다.
+- `UPLOAD_API_BASE`를 설정하면 촬영한 4컷 JPEG만 Worker의 KV로 업로드되며, 12시간 뒤 자동으로 삭제됩니다.

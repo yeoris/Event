@@ -232,7 +232,7 @@
       <button type="button" class="frame-opt hidden" id="qr-retry-btn">QR 다시 만들기</button>
       <div class="timer-badge" id="qr-countdown">90초 후 처음으로</div>
       <div class="ttl-badge" id="qr-ttl-badge">다운로드 링크 12시간 후 자동 삭제</div>
-      <a id="download-btn" class="action-btn" download="lucky-4cut.png">기기 저장하기</a>
+      <a id="download-btn" class="action-btn" download="lucky-4cut.jpg">기기 저장하기</a>
       <button type="button" class="frame-opt" id="back-home-btn">지금 처음 화면으로</button>
     </div>
   </div>
@@ -245,10 +245,12 @@
 
   <script>
     (function () {
-      // ▼▼▼ Worker 배포 후 이 주소를 채워 주세요 (끝에 / 없이).
-      // 예: "https://lucky-4cut-worker.<your-subdomain>.workers.dev"
+      // Cloudflare Worker + Workers KV 백엔드 주소 (끝에 / 없이).
       // 비어 있으면 업로드하지 않고 "연동 대기 중 · 서버 주소 미설정" 배지와 함께 이벤트 페이지 QR을 보여 줍니다.
-      const UPLOAD_API_BASE = "";
+      const UPLOAD_API_BASE = "https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev";
+      // 사진 내보내기 설정: 3× HD 합성 캔버스(세로 720×2040, 가로 1020×1404) + JPEG 90% 품질
+      const EXPORT_MIME = 'image/jpeg';
+      const EXPORT_QUALITY = 0.90;
       const QR_FALLBACK_URL = "https://yeoris.github.io/Event/";
 
       const video = document.getElementById('live-video');
@@ -347,10 +349,10 @@
         startAutoSequence();
       });
 
-      // Crop exact visible ratio from live video (object-fit: cover mirror)
+      // Crop exact visible ratio from live video (object-fit: cover mirror) — HD 3× capture
       function captureCroppedFrame() {
-        const vw = video.videoWidth || 640;
-        const vh = video.videoHeight || 480;
+        const vw = video.videoWidth || 1280;
+        const vh = video.videoHeight || 720;
         const targetRatio = orient === 'vertical' ? (16 / 10) : (4 / 5);
         const srcRatio = vw / vh;
         let sx = 0, sy = 0, sw = vw, sh = vh;
@@ -361,12 +363,16 @@
           sh = vw / targetRatio;
           sy = (vh - sh) / 2;
         }
-        const cw = orient === 'vertical' ? 640 : 480;
+        // 목표 HD 해상도(세로 1280×800, 가로 960×1200) — 카메라 원본이 더 작으면 원본 픽셀 폭에 맞춰 캡
+        const desiredCw = orient === 'vertical' ? 1280 : 960;
+        const cw = Math.max(1, Math.min(desiredCw, Math.round(sw)));
         const ch = Math.round(cw / targetRatio);
         const c = document.createElement('canvas');
         c.width = cw; c.height = ch;
         const ctx = c.getContext('2d');
         ctx.translate(cw, 0); ctx.scale(-1, 1);
+        if ('imageSmoothingEnabled' in ctx) ctx.imageSmoothingEnabled = true;
+        if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
         return c;
       }
@@ -410,7 +416,8 @@
       }
 
       function showQrWith90sReset() {
-        const dataUrl = stripCanvas.toDataURL('image/png');
+        // 고화질 JPEG 90% (720×2040 / 1020×1404 3× HD 합성)
+        const dataUrl = stripCanvas.toDataURL(EXPORT_MIME, EXPORT_QUALITY);
         downloadBtn.href = dataUrl;
         qrPanel.classList.remove('hidden');
 
@@ -523,12 +530,12 @@
         const timeoutId = setTimeout(() => { try { controller.abort(); } catch (_) {} }, 20000);
 
         try {
-          const blob = await canvasToPngBlob(stripCanvas);
+          const blob = await canvasToJpegBlob(stripCanvas);
           if (session !== qrSessionId) return;
 
           const res = await fetch(`${apiBase}/api/upload`, {
             method: 'POST',
-            headers: { 'Content-Type': 'image/png' },
+            headers: { 'Content-Type': EXPORT_MIME },
             body: blob,
             signal: controller.signal,
             mode: 'cors',
@@ -576,17 +583,17 @@
         }
       }
 
-      function canvasToPngBlob(canvas) {
+      function canvasToJpegBlob(canvas) {
         return new Promise((resolve, reject) => {
           if (typeof canvas.toBlob === 'function') {
             canvas.toBlob((blob) => {
               if (blob) resolve(blob);
-              else reject(new Error('사진을 PNG로 변환하지 못했어요'));
-            }, 'image/png');
+              else reject(new Error('사진을 JPEG로 변환하지 못했어요'));
+            }, EXPORT_MIME, EXPORT_QUALITY);
             return;
           }
           try {
-            resolve(dataUrlToBlob(canvas.toDataURL('image/png')));
+            resolve(dataUrlToBlob(canvas.toDataURL(EXPORT_MIME, EXPORT_QUALITY)));
           } catch (e) {
             reject(e);
           }
@@ -596,7 +603,7 @@
       function dataUrlToBlob(dataUrl) {
         const parts = dataUrl.split(',');
         const mimeMatch = /data:([^;]+)/.exec(parts[0]);
-        const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
         const bin = atob(parts[1] || '');
         const arr = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
@@ -699,33 +706,36 @@
         }
       }
 
+      // 3× HD 합성 캔버스 (원본 240×680 / 340×468 디자인의 3배 좌표·글꼴)
       function renderStrip() {
         const theme = FRAME_THEMES[activeFrame] || FRAME_THEMES.red;
         if (orient !== 'horizontal') {
-          stripCanvas.width = 240; stripCanvas.height = 680;
-          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 240, 680);
-          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 15px sans-serif'; sCtx.textAlign = 'center';
-          sCtx.fillText(theme.label, 120, 30);
+          // 세로형 (1열): 720 × 2040
+          stripCanvas.width = 720; stripCanvas.height = 2040;
+          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 720, 2040);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 45px sans-serif'; sCtx.textAlign = 'center';
+          sCtx.fillText(theme.label, 360, 90);
           for (let i = 0; i < 4; i++) {
-            const y = 44 + i * 145;
-            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(16, y, 208, 134);
-            if (shots[i]) sCtx.drawImage(shots[i], 16, y, 208, 134);
+            const y = 132 + i * 435;
+            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(48, y, 624, 402);
+            if (shots[i]) sCtx.drawImage(shots[i], 48, y, 624, 402);
           }
-          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 10px sans-serif';
-          sCtx.fillText('12H AUTO DELETE', 120, 656);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 30px sans-serif';
+          sCtx.fillText('12H AUTO DELETE', 360, 1968);
         } else {
-          stripCanvas.width = 340; stripCanvas.height = 468;
-          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 340, 468);
-          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 15px sans-serif'; sCtx.textAlign = 'center';
-          sCtx.fillText(theme.label, 170, 30);
-          const pos = [[18, 44], [176, 44], [18, 240], [176, 240]];
+          // 가로형 (2열): 1020 × 1404
+          stripCanvas.width = 1020; stripCanvas.height = 1404;
+          sCtx.fillStyle = theme.bg; sCtx.fillRect(0, 0, 1020, 1404);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 45px sans-serif'; sCtx.textAlign = 'center';
+          sCtx.fillText(theme.label, 510, 90);
+          const pos = [[54, 132], [528, 132], [54, 720], [528, 720]];
           for (let i = 0; i < 4; i++) {
             const [x, y] = pos[i];
-            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(x, y, 146, 184);
-            if (shots[i]) sCtx.drawImage(shots[i], x, y, 146, 184);
+            sCtx.fillStyle = 'rgba(0,0,0,0.24)'; sCtx.fillRect(x, y, 438, 552);
+            if (shots[i]) sCtx.drawImage(shots[i], x, y, 438, 552);
           }
-          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 10px sans-serif';
-          sCtx.fillText('12H AUTO DELETE', 170, 450);
+          sCtx.fillStyle = theme.ink; sCtx.font = 'bold 30px sans-serif';
+          sCtx.fillText('12H AUTO DELETE', 510, 1350);
         }
       }
 

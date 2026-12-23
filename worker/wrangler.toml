@@ -8,10 +8,10 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 
 # Workers KV 네임스페이스 바인딩 (R2 와 달리 결제수단 등록이 필요 없습니다)
-# 아래 id 는 `npx wrangler kv namespace create PHOTOS` 출력값으로 바꿔 주세요.
+# KV 네임스페이스 PHOTOS (2026-12-23 생성)
 [[kv_namespaces]]
 binding = "PHOTOS"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "e5e82d8167a74777bd65810cd2852dbd"
 
 [vars]
 # CORS 허용 출처.

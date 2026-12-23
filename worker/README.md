@@ -10,15 +10,16 @@ R2와 달리 **신용카드·결제수단 등록이 필요 없는 무료 구성*
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | `POST` | `/api/upload` | 사진(PNG/JPEG, 최대 10MB) 업로드 → `{ id, url, imageUrl, expiresAt }` 반환 |
-| `GET` | `/img/:id.png` | 저장된 사진. `?download=1` 이면 파일 다운로드(`attachment`) |
+| `GET` | `/img/:id.png` 또는 `/img/:id.jpg` | 저장된 사진(저장된 매직 바이트에 맞는 `Content-Type`). `?download=1` 이면 파일 다운로드(`attachment`, `lucky-4cut.jpg` 등) |
 | `GET` | `/dl/:id` | 12시간 자동 삭제 안내 + 사진 미리보기 + **사진 저장하기 (다운로드)** 버튼이 있는 한국어 모바일 페이지 |
 | `GET` | `/health` | `{ "ok": true }` 상태 확인 |
 
 - 업로드 형식 3가지 모두 지원:
   - 원본 바이너리: `Content-Type: image/png` (또는 `image/jpeg`)
   - `multipart/form-data`: `image` 필드에 파일
-  - JSON: `{ "dataUrl": "data:image/png;base64,..." }`
-- 저장: KV 네임스페이스 `PHOTOS`(바인딩 이름)의 `img:{id}` 키에 PNG 원본 바이트를 저장합니다. (`id`는 12자리 난수 base62, 추측 불가)
+  - JSON: `{ "dataUrl": "data:image/png;base64,..." }` (또는 `image/jpeg`)
+- 저장: KV 네임스페이스 `PHOTOS`(바인딩 이름)의 `img:{id}` 키에 업로드된 원본 바이트(PNG/JPEG)를 저장합니다. (`id`는 12자리 난수 base62, 추측 불가)
+- 응답의 `imageUrl`은 실제 저장 형식에 맞는 확장자(`.jpg` / `.png`)로 내려오며, 다운로드 페이지의 미리보기·버튼도 같은 확장자를 씁니다.
 - **12시간 자동 삭제 (이중 안전장치)**
   1. KV에 `expirationTtl: 43200` (43200초 = 정확히 12시간)으로 저장 → KV가 만료 시점에 자동 삭제합니다. (별도 수명 주기 규칙 불필요)
   2. Worker도 응답 직전에 `metadata.expiresAt`을 확인해서, 만료됐으면 즉시 `delete` 후 `410 Gone`을 돌려줍니다.
@@ -34,7 +35,14 @@ R2와 달리 **신용카드·결제수단 등록이 필요 없는 무료 구성*
 | 값 최대 크기 | 25 MiB (앱은 10MB로 제한) |
 | 삭제 | 무료 |
 
-## 배포 순서 (약 3분)
+## 현재 배포 상태
+
+- Worker URL: `https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev`
+- `workers.dev` 서브도메인: `lucky4cut-yeoris`
+- KV 네임스페이스 `PHOTOS`: `e5e82d8167a74777bd65810cd2852dbd` (2026-12-23 생성, `wrangler.toml`에 반영됨)
+- 배포: `wrangler deploy` (v4.177.0, Version ID는 배포 로그 참고)
+
+## 배포 순서 (참고 — 처음 세팅할 때, 약 3분)
 
 ### 1. 사전 준비
 
@@ -61,7 +69,7 @@ binding = "PHOTOS"
 id = "a1b2c3d4e5f6..."
 ```
 
-`worker/wrangler.toml`의 `id = "REPLACE_WITH_KV_NAMESPACE_ID"` 부분을 **위에서 나온 id로 바꿔 주세요**.
+`worker/wrangler.toml`에 실제 KV id(`e5e82d8167a74777bd65810cd2852dbd`)가 이미 들어 있습니다. 새로 다시 만들 때만 위 id를 교체하세요.
 
 ```toml
 [[kv_namespaces]]
@@ -82,7 +90,7 @@ npx wrangler deploy
 배포가 끝나면 다음과 같은 주소가 출력됩니다:
 
 ```
-https://lucky-4cut-worker.<your-subdomain>.workers.dev
+https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev
 ```
 
 ### 4. 키오스크(`index.html`)에 Worker 주소 연결
@@ -90,7 +98,7 @@ https://lucky-4cut-worker.<your-subdomain>.workers.dev
 `lucky-4cut-kiosk/index.html`의 `<script>` 맨 위에 있는 상수에 배포된 주소를 넣습니다. (끝에 `/` 없이)
 
 ```js
-const UPLOAD_API_BASE = "https://lucky-4cut-worker.<your-subdomain>.workers.dev";
+const UPLOAD_API_BASE = "https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev";
 ```
 
 그다음 변경 사항을 GitHub Pages에 올리면 QR에 실제 다운로드 페이지가 연결됩니다.
@@ -102,19 +110,19 @@ const UPLOAD_API_BASE = "https://lucky-4cut-worker.<your-subdomain>.workers.dev"
 
 ```bash
 # 1) 상태 확인
-curl https://lucky-4cut-worker.<your-subdomain>.workers.dev/health
+curl https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev/health
 # => {"ok":true,"storage":"kv","time":"..."}
 
-# 2) PNG 업로드 테스트
-curl -X POST "https://lucky-4cut-worker.<your-subdomain>.workers.dev/api/upload" \
-  -H "Content-Type: image/png" \
-  --data-binary @test.png
-# => {"id":"...","url":"https://.../dl/<id>","imageUrl":"https://.../img/<id>.png","expiresAt":...}
+# 2) JPEG 업로드 테스트 (키오스크는 720×2040 / 1020×1404 JPEG 90% 업로드)
+curl -X POST "https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev/api/upload" \
+  -H "Content-Type: image/jpeg" \
+  --data-binary @test.jpg
+# => {"id":"...","url":"https://.../dl/<id>","imageUrl":"https://.../img/<id>.jpg","expiresAt":...}
 
 # 3) 다운로드 페이지 / 사진 확인
-curl -I "https://lucky-4cut-worker.<your-subdomain>.workers.dev/dl/<id>"
-curl -I "https://lucky-4cut-worker.<your-subdomain>.workers.dev/img/<id>.png?download=1"
-# => Content-Disposition: attachment; filename="lucky-4cut.png"
+curl -I "https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev/dl/<id>"
+curl -I "https://lucky-4cut-worker.lucky4cut-yeoris.workers.dev/img/<id>.jpg?download=1"
+# => Content-Type: image/jpeg, Content-Disposition: attachment; filename="lucky-4cut.jpg"
 ```
 
 ## 로컬 개발

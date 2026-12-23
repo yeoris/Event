@@ -3,8 +3,8 @@
  *
  * - POST /api/upload   사진(PNG/JPEG, 최대 10MB)을 KV 네임스페이스(PHOTOS)에 저장하고
  *                      다운로드 페이지 주소 `/dl/:id` 와 12시간 만료 시각을 돌려줍니다.
- * - GET  /img/:id.png  저장된 실제 사진 (만료됐으면 삭제 후 410 Gone)
- *                      ?download=1 이면 attachment 로 내려받기
+ * - GET  /img/:id.png 또는 /img/:id.jpg  저장된 실제 사진 (저장된 매직 바이트에 맞는 Content-Type 으로 응답,
+ *                      만료됐으면 삭제 후 410 Gone). ?download=1 이면 attachment 로 내려받기
  * - GET  /dl/:id       12시간 자동 삭제 안내 + 사진 미리보기 + 다운로드 버튼이 있는 한국어 모바일 페이지
  * - GET  /health       { ok: true }
  *
@@ -56,7 +56,7 @@ export default {
             maxUploadMB: MAX_UPLOAD_BYTES / (1024 * 1024),
             endpoints: {
               upload: 'POST /api/upload',
-              image: 'GET /img/:id.png?download=1',
+              image: 'GET /img/:id.(png|jpg)?download=1',
               downloadPage: 'GET /dl/:id',
               health: 'GET /health',
             },
@@ -79,7 +79,7 @@ export default {
         if (method !== 'GET' && !headOnly) {
           return methodNotAllowed('GET, HEAD, OPTIONS', corsHeaders, headOnly);
         }
-        const id = match[1].replace(/\.png$/i, '');
+        const id = match[1].replace(/\.(?:png|jpe?g)$/i, '');
         return await handleImage(request, env, id, url, corsHeaders, headOnly);
       }
 
@@ -440,7 +440,7 @@ async function handleUpload(request, env, url, corsHeaders) {
   const responseBody = {
     id,
     url: `${base}/dl/${id}`,
-    imageUrl: `${base}/img/${id}.png`,
+    imageUrl: `${base}/img/${id}.${extensionFor(mime)}`,
     expiresAt,
     expiresAtIso: new Date(expiresAt).toISOString(),
   };
@@ -642,17 +642,22 @@ async function handleDownloadPage(env, rawId, corsHeaders, headOnly) {
     return htmlResponse(renderExpiredPage(), 410, corsHeaders, headOnly);
   }
 
-  const page = renderDownloadPage({ id, expiresAt: photo.expiresAt });
+  const page = renderDownloadPage({
+    id,
+    expiresAt: photo.expiresAt,
+    contentType: photo.metadata.contentType || 'image/png',
+  });
   return htmlResponse(page, 200, corsHeaders, headOnly, {
     'X-Robots-Tag': 'noindex, nofollow, noarchive',
   });
 }
 
-function renderDownloadPage({ id, expiresAt }) {
+function renderDownloadPage({ id, expiresAt, contentType }) {
   const safeId = encodeURIComponent(id);
   const expiresText = escapeHtml(formatKstDateTime(expiresAt));
-  const imgSrc = `/img/${safeId}.png`;
-  const downloadHref = `/img/${safeId}.png?download=1`;
+  const ext = extensionFor(contentType === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+  const imgSrc = `/img/${safeId}.${ext}`;
+  const downloadHref = `/img/${safeId}.${ext}?download=1`;
 
   return `<!DOCTYPE html>
 <html lang="ko">
@@ -774,7 +779,7 @@ function renderDownloadPage({ id, expiresAt }) {
       <img id="photo" src="${imgSrc}" alt="LUCKY 4-CUT 사진 미리보기" />
     </div>
 
-    <a class="save-btn" id="save-btn" href="${downloadHref}" download="lucky-4cut.png">사진 저장하기 (다운로드)</a>
+    <a class="save-btn" id="save-btn" href="${downloadHref}" download="lucky-4cut.${ext}">사진 저장하기 (다운로드)</a>
 
     <p class="tip" id="tip">📱 아이폰·안드로이드 모두 사진을 길게 눌러 '사진 앱에 저장'도 가능해요!</p>
 
