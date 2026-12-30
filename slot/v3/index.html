@@ -358,7 +358,7 @@ const MENU_ITEMS=[
 ];
 const ARC={cx:-1020,cy:873,r:1166}, PHI=9.43*Math.PI/180, SPACING=191, VB_W=900, VB_H=1746, NS='http://www.w3.org/2000/svg';
 const menu={open:false,p:2,target:2,anim:null,drag:null,els:[],arcs:[],obj:null,wheelT:0,toastT:0,rv:1,rvAnim:0};
-const REVEAL_IN=.95, REVEAL_OUT=.35, STAG=.11, ITEM_DUR=.5;               // 펼침 총 시간(초), 닫힘, 항목 간 시차, 항목 개별 등장 시간
+const REVEAL_IN=.95, REVEAL_OUT=.35, STAG=.09, ITEM_DUR=.55;               // 펼침 총 시간(초), 닫힘, 항목 간 시차, 항목 개별 등장 시간
 function setReveal(v){ menu.rv=v; renderMenu(); }
 function runReveal(from,to,dur,done){                                      // 메뉴 펼침/접힘 애니메이션
   cancelAnimationFrame(menu.rvAnim);
@@ -382,12 +382,12 @@ function layoutMenu(){                                                  // 메�
 }
 function renderMenu(){
   const n=MENU_ITEMS.length, p=menu.p, rv=menu.rv, u=rv*(.2+(n-1)*STAG+ITEM_DUR);   // u: 마지막 항목 등장이 끝나는 시점이 rv=1
-  const arcK=ease.out(Math.min(1,rv/.55));                                  // 원호: 선택점에서 위·아래로 먼저 그려짐
+  const arcK=ease.out(Math.min(1,rv/.45));                                  // 원호: 선택점에서 위·아래로 먼저 그려짐
   menu.arcs.forEach(a=>a.setAttribute('stroke-dashoffset',(100*(1-arcK)).toFixed(2)));
   menu.els.forEach((e,i)=>{
     // Staggered Reveal: 위에서 아래로 시차를 두고, 각 항목이 선택점에서 제 자리로 원호를 따라 미끄러져 나옴
     const k=Math.max(0,Math.min(1,(u-.2-i*STAG)/ITEM_DUR)), ke=ease.out(k);
-    const d=i-p, a=d*PHI*ke, ad=Math.abs(d), x=ARC.cx+ARC.r*Math.cos(a), y=ARC.cy+ARC.r*Math.sin(a), vis=ad<=2.6;
+    const d=i-p, a=(d-(1-ke)*.55)*PHI, ad=Math.abs(d), x=ARC.cx+ARC.r*Math.cos(a), y=ARC.cy+ARC.r*Math.sin(a), vis=ad<=2.6;
     const near=Math.max(0,1-ad);
     e.g.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)})`);
     e.dot.setAttribute('r',(7.5+7.5*near).toFixed(2)); e.tx.setAttribute('x',(35).toFixed(0)); e.tx.setAttribute('y',10);
