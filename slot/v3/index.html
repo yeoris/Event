@@ -53,6 +53,7 @@ const TL = { // 명세 타이밍(초)
   uiFadeEnd:.15, camStart:.10, camEnd:.80, spinEnd:1.85, waveStart:1.85, waveEnd:2.30,
   stop:[2.30,2.65,3.00], dispStart:3.15, dispEnd:3.80, popup:4.0
 };
+const AUTO_RETURN_SEC = 10;   // 당첨 팝업이 뜬 뒤 이 시간이 지나면 상품이 사라지고 초기 화면으로 자동 복귀 (확인 버튼을 누르면 즉시)
 /* ==================================================================== */
 
 const W=864, H=1680, S=1.14, MX=432-533*S, MY=48, WATER_Y=MY+1118*S;
@@ -137,9 +138,10 @@ function update(now){
   const t = state.name==='idle'||state.name==='back' ? 0 : now-state.t0;
   if(state.name==='idle'){ state.uiA=Math.min(1,state.uiA+dt*3); return; }
   if(state.name==='back'){
-    const k=ease.clamp((now-state.back)/.6); state.cam=1+state.camFrom*(1-ease.inout(k)); state.split*=0.9; state.uiA=k;
-    if(k>=1){ state.name='idle'; state.cam=1; state.split=0; state.uiA=1; reelInit(); } return;
+    const k=ease.clamp((now-state.back)/.6); state.cam=1+state.camFrom*(1-ease.inout(k)); state.split*=0.9; state.uiA=k; state.dispA=1-k;
+    if(k>=1){ state.name='idle'; state.cam=1; state.split=0; state.uiA=1; state.dispY=null; state.dispA=1; reelInit(); } return;
   }
+  if(state.name==='reward' && now>=state.autoAt) { returnToIdle(); return; }   // 일정 시간 뒤 자동 복귀
   const camMax = reduce?1.08:1.20, tm=(reduce?.4:1);
   state.uiA = 1-ease.clamp(t/TL.uiFadeEnd);
   state.cam = 1+(camMax-1)*ease.out(ease.clamp((t-TL.camStart)/(TL.camEnd-TL.camStart)));
@@ -214,7 +216,7 @@ function drawReels(t){
   }
   // 배출구 상품 낙하 (마스크 적용 + 짧은 감쇠 착지)
   if(state.dispY!==null && state.prize && state.prize.sym!==null){
-    g.save(); g.beginPath(); g.rect(310,912,455,116); g.clip();
+    g.save(); g.globalAlpha=state.dispA===undefined?1:state.dispA; g.beginPath(); g.rect(310,912,455,116); g.clip();
     const k=state.dispY, fall=ease.clamp(k/.7), y0=880, y1=985, bounce=k>.7?Math.sin((k-.7)/.3*Math.PI*2)*(1-(k-.7)/.3)*10:0;
     const y=y0+(y1-y0)*(fall*fall)-Math.abs(bounce), spr=symSprites[state.prize.sym];
     g.drawImage(spr,541-spr.width*.35,y-spr.height*.35,spr.width*.7,spr.height*.7); g.restore();
@@ -271,9 +273,13 @@ function showReward(){
   $('rwTitle').textContent=p.name; $('rwMsg').textContent=p.msg;
   const c=$('rwIcon').getContext('2d'); c.clearRect(0,0,240,240);
   if(p.sym!==null){ const s=symSprites[p.sym]; c.drawImage(s,0,0,240,240); } else { c.font='110px serif'; c.textAlign='center'; c.fillText('🍀',120,150); }
-  $('mReward').classList.add('show'); sfx('win');
+  $('mReward').classList.add('show'); sfx('win'); state.autoAt=performance.now()/1000+AUTO_RETURN_SEC;
 }
-$('rwOk').addEventListener('click',()=>{ $('mReward').classList.remove('show'); state.camFrom=state.cam-1; state.back=performance.now()/1000; state.name='back'; });
+function returnToIdle(){
+  if(state.name!=='reward') return;                       // 한 번만 (확인 클릭과 자동 복귀가 겹쳐도 안전)
+  $('mReward').classList.remove('show'); state.camFrom=state.cam-1; state.back=performance.now()/1000; state.name='back'; state.dispA=1;
+}
+$('rwOk').addEventListener('click',returnToIdle);
 function listPrizes(){ $('prizeList').innerHTML=PRIZES.filter(p=>p.sym!==null).map(p=>`<li>${p.name}</li>`).join(''); }
 function listHistory(){ const h=history(); $('historyList').innerHTML=h.length?h.map(x=>`<li>${x.time} — ${x.name}</li>`).join(''):'<li>오늘은 아직 당첨 이력이 없어요</li>'; }
 
