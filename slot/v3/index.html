@@ -226,13 +226,14 @@ function drawReels(t){
   REELS.forEach((rw,i)=>{
     g.save(); g.beginPath(); g.rect(rw.x,RY,rw.w,RH); g.clip();
     const gr=g.createLinearGradient(0,RY,0,RY+RH); reelBG[i].forEach(([p,c])=>gr.addColorStop(Math.min(1,p),c)); g.fillStyle=gr; g.fillRect(rw.x,RY,rw.w,RH);
+    g.fillStyle='rgba(255,238,244,.34)'; g.fillRect(rw.x,RY,rw.w,RH);          // 릴 바탕 밝게 (심볼 색은 그대로)
     const r=state.reel[i], cx=rw.x+rw.w/2, cy=RY+RH/2, spinning=r.mode==='spin';
     for(let k=Math.floor(r.pos)-2;k<=Math.floor(r.pos)+2;k++){
       const sym=((k%3)+3)%3, y=cy+(r.pos-k)*CH, spr=symSprites[sym];
       g.globalAlpha=spinning&&r.v>6?.82:1; g.drawImage(spr,cx-spr.logicalW/2,y+6-spr.logicalH/2,spr.logicalW,spr.logicalH);   // +6: 원본 심볼 중심선(창 중앙보다 6px 아래)
     }
     g.globalAlpha=1;
-    const sh=g.createLinearGradient(0,RY,0,RY+RH); sh.addColorStop(0,'rgba(60,30,50,.34)');sh.addColorStop(.2,'rgba(60,30,50,0)');sh.addColorStop(.8,'rgba(60,30,50,0)');sh.addColorStop(1,'rgba(60,30,50,.34)');
+    const sh=g.createLinearGradient(0,RY,0,RY+RH); sh.addColorStop(0,'rgba(60,30,50,.16)');sh.addColorStop(.2,'rgba(60,30,50,0)');sh.addColorStop(.8,'rgba(60,30,50,0)');sh.addColorStop(1,'rgba(60,30,50,.16)');
     g.fillStyle=sh; g.fillRect(rw.x,RY,rw.w,RH); g.restore();
   });
   // 전구 '진주빛 웨이브' (기존 전구만, 좌→우 1회, 20~30% 이내)
@@ -257,6 +258,10 @@ function drawReels(t){
     const sw=w*(.45+.45*near), sh=Math.max(4,sw*.17), sa=.08+.32*near;           // 접촉 그림자: 낙하 중 작고 옅게 → 착지 시 짧고 진하게
     g.save(); g.translate(cx,floorY+1); g.scale(1,sh/sw); const sg=g.createRadialGradient(0,0,0,0,0,sw/2);
     sg.addColorStop(0,`rgba(70,40,62,${sa})`); sg.addColorStop(.6,`rgba(70,40,62,${sa*.55})`); sg.addColorStop(1,'rgba(70,40,62,0)'); g.fillStyle=sg; g.beginPath(); g.arc(0,0,sw/2,0,7); g.fill(); g.restore();
+    // 광채: PNG에 합치지 않고 런타임에서 상품 뒤에 부드럽게 (낙하 중 은은, 착지하면 살짝 강해졌다가 안정)
+    const ga=(.30+.30*near)*(1+.12*Math.sin(t*5)), gR=Math.max(w,h)*.95;
+    const gg=g.createRadialGradient(cx,cy,0,cx,cy,gR); gg.addColorStop(0,`rgba(255,244,230,${ga})`); gg.addColorStop(.45,`rgba(255,214,228,${ga*.45})`); gg.addColorStop(1,'rgba(255,214,228,0)');
+    g.fillStyle=gg; g.fillRect(cx-gR,cy-gR,gR*2,gR*2);
     g.drawImage(spr,cx-w/2,cy-h/2,w,h); g.restore();
   }
   g.restore();
