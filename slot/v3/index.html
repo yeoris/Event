@@ -78,14 +78,40 @@ const imgs={}; let reflection, symSprites=[], reelBG=[];
 function load(n,src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(imgs[n]=i);i.onerror=()=>rej(new Error('이미지 로드 실패: '+src));i.src=src;});}
 
 /* 심볼 스프라이트: 원본 slot.png에서 진주·보석·물방울을 잘라 가장자리를 부드럽게 */
+/* 심볼 오려내기: 심볼 주변 배경을 바깥에서부터 채워 지우고(배경은 매끄러운 그라데이션, 심볼 테두리는 급변),
+   얇은 그림자 조각은 제거한 뒤 가장자리를 살짝 부드럽게. 결과 스프라이트는 심볼 경계상자에 딱 맞고 중심이 정확히 가운데. */
 function makeSprites(){
-  const centers=[[371,632],[541,632],[721,632]], R=76;
-  symSprites=centers.map(([cx,cy])=>{
-    const c=document.createElement('canvas'); c.width=c.height=R*2; const x=c.getContext('2d');
-    x.drawImage(imgs.slot,cx-R,cy-R,R*2,R*2,0,0,R*2,R*2);
-    x.globalCompositeOperation='destination-in';
-    const m=x.createRadialGradient(R,R,R*.52,R,R,R*.98); m.addColorStop(0,'#000');m.addColorStop(1,'#0000');
-    x.fillStyle=m; x.fillRect(0,0,R*2,R*2); return c;
+  const centers=[371,541,721], HALF=72, Y0=558, CW=HALF*2, CHH=138, T=5;
+  const base=document.createElement('canvas'); base.width=imgs.slot.width; base.height=imgs.slot.height;
+  const bx=base.getContext('2d',{willReadFrequently:true}); bx.drawImage(imgs.slot,0,0);
+  const morph=(m,w,h,r,grow)=>{                       // 사각 침식/팽창
+    const o=new Uint8Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){ let v=grow?0:1;
+      for(let dy=-r;dy<=r&&(grow?!v:v);dy++)for(let dx=-r;dx<=r;dx++){ const a=x+dx,b=y+dy;
+        const s=(a<0||b<0||a>=w||b>=h)?0:m[b*w+a]; if(grow){ if(s){v=1;break;} } else if(!s){v=0;break;} }
+      o[y*w+x]=v; }
+    return o;
+  };
+  symSprites=centers.map(cx=>{
+    const x0=cx-HALF, d=bx.getImageData(x0,Y0,CW,CHH).data, w=CW, h=CHH, bg=new Uint8Array(w*h), q=[];
+    const diff=(a,b)=>Math.max(Math.abs(d[a*4]-d[b*4]),Math.abs(d[a*4+1]-d[b*4+1]),Math.abs(d[a*4+2]-d[b*4+2]));
+    const seed=(a,b)=>{const k=b*w+a; if(!bg[k]){bg[k]=1;q.push(a,b);}};
+    for(let a=0;a<w;a++){seed(a,0);seed(a,h-1);} for(let b=0;b<h;b++){seed(0,b);seed(w-1,b);}
+    while(q.length){ const b=q.pop(), a=q.pop(), k=b*w+a;
+      for(const [da,db] of [[1,0],[-1,0],[0,1],[0,-1]]){ const na=a+da, nb=b+db; if(na<0||nb<0||na>=w||nb>=h) continue; const nk=nb*w+na;
+        if(!bg[nk]&&diff(k,nk)<=T){bg[nk]=1;q.push(na,nb);} } }
+    let m=new Uint8Array(w*h); for(let k=0;k<w*h;k++) m[k]=bg[k]?0:1;
+    m=morph(morph(m,w,h,3,false),w,h,2,true);          // 침식 3 → 팽창 2: 얇은 그림자 조각 제거 + 가장자리 1px 안쪽
+    let minx=w,maxx=0,miny=h,maxy=0; for(let y=0;y<h;y++)for(let x=0;x<w;x++) if(m[y*w+x]){minx=Math.min(minx,x);maxx=Math.max(maxx,x);miny=Math.min(miny,y);maxy=Math.max(maxy,y);}
+    const PAD=4, sw=maxx-minx+1+PAD*2, sh=maxy-miny+1+PAD*2;
+    const full=document.createElement('canvas'); full.width=w; full.height=h; const fx=full.getContext('2d');
+    const img=new ImageData(w,h); for(let k=0;k<w*h;k++){ img.data[k*4]=d[k*4];img.data[k*4+1]=d[k*4+1];img.data[k*4+2]=d[k*4+2];img.data[k*4+3]=m[k]*255; } fx.putImageData(img,0,0);
+    const mask=document.createElement('canvas'); mask.width=w; mask.height=h; const mx=mask.getContext('2d');   // 알파만 1px 흐리게
+    mx.filter='blur(0.9px)'; mx.drawImage(full,0,0); mx.filter='none';
+    fx.globalCompositeOperation='destination-in'; fx.drawImage(mask,0,0);
+    const out=document.createElement('canvas'); out.width=sw; out.height=sh;
+    out.getContext('2d').drawImage(full,minx-PAD,miny-PAD,sw,sh,0,0,sw,sh);
+    return out;
   });
 }
 /* 릴 바탕: 원본 릴 종이 색의 세로 음영을 샘플링해 그대로 재현 */
@@ -201,7 +227,7 @@ function drawReels(t){
     const r=state.reel[i], cx=rw.x+rw.w/2, cy=RY+RH/2, spinning=r.mode==='spin';
     for(let k=Math.floor(r.pos)-2;k<=Math.floor(r.pos)+2;k++){
       const sym=((k%3)+3)%3, y=cy+(r.pos-k)*CH, spr=symSprites[sym];
-      g.globalAlpha=spinning&&r.v>6?.82:1; g.drawImage(spr,cx-spr.width/2,y-spr.height/2);
+      g.globalAlpha=spinning&&r.v>6?.82:1; g.drawImage(spr,cx-spr.width/2,y+6-spr.height/2);   // +6: 원본 심볼 중심선(창 중앙보다 6px 아래)
     }
     g.globalAlpha=1;
     const sh=g.createLinearGradient(0,RY,0,RY+RH); sh.addColorStop(0,'rgba(60,30,50,.34)');sh.addColorStop(.2,'rgba(60,30,50,0)');sh.addColorStop(.8,'rgba(60,30,50,0)');sh.addColorStop(1,'rgba(60,30,50,.34)');
@@ -272,7 +298,7 @@ function showReward(){
   if(!state.granted.has(key)){ state.granted.add(key); pushHistory(p); }       // 중복 지급 방지
   $('rwTitle').textContent=p.name; $('rwMsg').textContent=p.msg;
   const c=$('rwIcon').getContext('2d'); c.clearRect(0,0,240,240);
-  if(p.sym!==null){ const s=symSprites[p.sym]; c.drawImage(s,0,0,240,240); } else { c.font='110px serif'; c.textAlign='center'; c.fillText('🍀',120,150); }
+  if(p.sym!==null){ const s=symSprites[p.sym], k=Math.min(220/s.width,220/s.height); c.drawImage(s,120-s.width*k/2,120-s.height*k/2,s.width*k,s.height*k); } else { c.font='110px serif'; c.textAlign='center'; c.fillText('🍀',120,150); }
   $('mReward').classList.add('show'); sfx('win'); state.autoAt=performance.now()/1000+AUTO_RETURN_SEC;
 }
 function returnToIdle(){
