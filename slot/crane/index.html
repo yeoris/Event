@@ -46,6 +46,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   <div class="sheet" id="sheet"><div class="card"><h2 id="sT"></h2><ul id="sL"></ul><button id="sOk">닫기</button></div></div>
   <div class="toast" id="toast"></div>
 </div>
+<script src="../shared/brand.js"></script>
 <script>
 'use strict';
 /* ---------- 기본 설정 ---------- */
@@ -203,6 +204,8 @@ function draw(){
   const bg=IMG['bg_'+prof];const s=Math.max(W/bg.width,H/bg.height);g.drawImage(bg,(W-bg.width*s)/2,(H-bg.height*s)/2,bg.width*s,bg.height*s);
   // 머신
   g.drawImage(IMG.mach,mox,moy,1024*ms,1536*ms);
+  if(!PLATE) PLATE=Brand.makePatch(IMG.mach,[372,1104,280,36],362,662);
+  g.save();g.setTransform(DPR*ms,0,0,DPR*ms,DPR*mox,DPR*moy);g.drawImage(PLATE,372,1104);Brand.drawText(g,Brand.get(),512,1122,232,34);g.restore();   // 명패: 밑판 패치 + 글자 레이어
   // 유리창 내부 (머신 좌표계)
   g.save();g.beginPath();g.rect(mx(WIN.x0),my(WIN.y0),(WIN.x1-WIN.x0)*ms,(WIN.y1-WIN.y0)*ms);g.clip();
   g.setTransform(DPR*ms,0,0,DPR*ms,DPR*mox,DPR*moy);
@@ -225,7 +228,7 @@ function draw(){
   const m=IMG.man,sx=63,sy=9,sw=240,sh=999;const hf=prof==='phone'?.347:.389,cxf=prof==='phone'?.877:.852,bf=prof==='phone'?.846:.868;
   const hh=H*hf,ww=hh*sw/sh;g.drawImage(m,sx,sy,sw,sh,W*cxf-ww/2,H*bf-hh,ww,hh);
 }
-let last=0;
+let PLATE=null,last=0;
 function loop(ts){requestAnimationFrame(loop);if(document.hidden){last=0;return;}const dt=last?Math.min(.05,(ts-last)/1000):0;last=ts;if(need>0)return;step(dt);draw();}
 fit();requestAnimationFrame(loop);
 window.__crane={S,pile:()=>pile,setX:x=>{S.cx=x},grab:doGrab,get need(){return need},prof:()=>prof};

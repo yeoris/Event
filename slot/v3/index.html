@@ -70,6 +70,7 @@
   <button id="rwOk">확인</button>
 </div></div>
 
+<script src="../shared/brand.js"></script>
 <script>
 /* ================= 설정 (상품·확률은 여기서만 수정) ================= */
 const PRIZES = [
@@ -367,6 +368,8 @@ function draw(now){
   o=OBJ('unicorn'); obj(1,'unicorn',o.x,o.y,o.w,t,o.flip,.96,0,o.sx);
   reflected(t);
   g.drawImage(imgs.relit,MX,MY,1086*S,1448*S);
+  if(!PLATE) PLATE=Brand.makePatch(imgs.relit,[392,828,286,38],384,686);
+  g.drawImage(PLATE,MX+392*S,MY+828*S,286*S,38*S); Brand.drawText(g,Brand.get(),MX+535*S,MY+847*S,240*S,34*S);   // 명패: 밑판 패치 + 글자 레이어(이름 변경 즉시 반영)
   drawReels(state.name==='idle'||state.name==='back'?0:now-state.t0);
   o=OBJ('cloudL'); obj(3,'cloud',o.x,o.y,o.w,t,o.flip,1,-state.split*330,o.sx);
   o=OBJ('cloudR'); obj(4,'cloud',o.x,o.y,o.w,t,o.flip,1,state.split*330,o.sx);
@@ -425,6 +428,7 @@ const MENU_ITEMS=[
   {name:'Capsule Gacha', ready:false},
 ];
 const ARC={cx:-1020,cy:873,r:1166}, PHI=9.43*Math.PI/180, SPACING=191, VB_W=900, VB_H=1746, NS='http://www.w3.org/2000/svg';
+let PLATE=null;
 const menu={shift:0,open:false,p:2,target:2,anim:null,drag:null,els:[],arcs:[],obj:null,wheelT:0,toastT:0,rv:1,rvAnim:0};
 const REVEAL_IN=.95, REVEAL_OUT=.35, STAG=.09, ITEM_DUR=.55;               // 펼침 총 시간(초), 닫힘, 항목 간 시차, 항목 개별 등장 시간
 function setReveal(v){ menu.rv=v; renderMenu(); }

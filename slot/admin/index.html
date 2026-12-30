@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lucky Draw — 브랜드 설정</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#e9c3c8,#c58b97);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#5a3a40}
+.card{width:min(92vw,460px);box-sizing:border-box;padding:28px 24px;border-radius:24px;background:rgba(255,246,244,.85);box-shadow:0 12px 40px rgba(60,30,40,.3)}
+h1{margin:0 0 4px;font-size:1.3em;letter-spacing:.04em}p{margin:4px 0 16px;font-size:.9em;opacity:.8}
+label{display:block;font-size:.85em;margin-bottom:6px}
+input{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #d9aab3;border-radius:12px;font-size:1.05em;background:#fff;color:#5a3a40}
+.row{display:flex;gap:10px;margin-top:14px}
+button{flex:1;padding:12px;border:0;border-radius:12px;font-size:1em;background:#c98390;color:#fff}button.sub{background:#e4c4c9;color:#7a4a54}
+canvas{width:100%;margin-top:18px;border-radius:12px;display:block}
+.links{margin-top:16px;font-size:.9em;display:flex;gap:16px}a{color:#a8505f}
+#msg{height:1.2em;margin-top:10px;font-size:.85em;color:#a8505f}
+</style></head><body>
+<div class="card">
+  <h1>브랜드 설정</h1><p>행사·고객 브랜드명을 저장하면 슬롯과 크레인 하단 명패에 바로 반영돼요.</p>
+  <label for="nm">브랜드명 (최대 24자, 비우면 기본값)</label>
+  <input id="nm" maxlength="24" placeholder="BRAND NAME" autocomplete="off">
+  <div class="row"><button id="save">저장</button><button class="sub" id="reset">기본값으로</button></div>
+  <div id="msg"></div>
+  <canvas id="pv" width="640" height="130"></canvas>
+  <div class="links"><a href="../v3/">슬롯 보기</a><a href="../crane/">크레인 보기</a></div>
+</div>
+<script src="../shared/brand.js"></script>
+<script>
+const nm=document.getElementById('nm'),pv=document.getElementById('pv'),g=pv.getContext('2d'),msg=document.getElementById('msg');
+function paint(text){const gr=g.createLinearGradient(0,0,0,130);gr.addColorStop(0,'#a88a80');gr.addColorStop(.5,'#c9ada3');gr.addColorStop(1,'#8f746b');g.fillStyle=gr;g.fillRect(0,0,640,130);
+  g.strokeStyle='rgba(255,240,235,.6)';g.lineWidth=3;g.strokeRect(6,6,628,118);Brand.drawText(g,text,320,67,520,64);}
+nm.value=Brand.raw();paint(Brand.get());
+nm.addEventListener('input',()=>paint(nm.value.trim()||Brand.DEFAULT));
+document.getElementById('save').onclick=()=>{const v=Brand.set(nm.value);nm.value=Brand.raw();paint(v);msg.textContent='저장했어요: '+v;};
+document.getElementById('reset').onclick=()=>{Brand.set('');nm.value='';paint(Brand.DEFAULT);msg.textContent='기본값으로 돌렸어요';};
+nm.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('save').click();});
+</script></body></html>
