@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jackpot Slot V3 — Moonlake</title>
+<style>
+  html,body { margin:0; height:100%; background:#1d1530; overflow:hidden; touch-action:manipulation; }
+  #stage { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  #c { display:block; max-width:100vw; max-height:100vh; aspect-ratio:864/1680; height:100vh; width:auto; background:#8878a0; }
+  .modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(30,20,48,.55); z-index:20;
+           font-family:"Malgun Gothic","Noto Sans KR",system-ui,sans-serif; }
+  .modal.show { display:flex; }
+  .sheet { width:min(86vw,420px); max-height:70vh; overflow:auto; background:#f7ecf1; color:#4a3552; border-radius:24px; padding:24px; box-shadow:0 10px 40px rgba(0,0,0,.35); }
+  .sheet h3 { margin:0 0 12px; font-size:20px; }
+  .sheet li { margin:6px 0; font-size:16px; }
+  .sheet .close, .ticket button { margin-top:16px; width:100%; padding:14px; border:0; border-radius:16px; font-size:18px; font-weight:700; color:#fff; background:linear-gradient(135deg,#c192b2,#9680b4); }
+  /* 당첨 팝업 C — 로즈 티켓 (Jackpot_Popup_3.png 확보 전 임시 CSS 구현) */
+  .ticket { position:relative; width:min(84vw,400px); padding:34px 26px 26px; text-align:center; color:#5a3a4d;
+            background:linear-gradient(160deg,#fbeaf0,#f1cfdc); border-radius:26px; border:2px solid #e7b8cb;
+            box-shadow:0 12px 44px rgba(0,0,0,.4); }
+  .ticket::before,.ticket::after { content:""; position:absolute; top:58%; width:34px; height:34px; border-radius:50%; background:rgba(30,20,48,.9); }
+  .ticket::before { left:-17px; } .ticket::after { right:-17px; }
+  .ticket .tag { font-size:14px; letter-spacing:.3em; color:#a0708a; }
+  .ticket .icon { width:120px; height:120px; margin:12px auto; display:block; }
+  .ticket h2 { margin:6px 0; font-size:30px; }
+  .ticket p { margin:4px 0 0; font-size:16px; }
+  .ticket .dash { border-top:2px dashed #d9a9be; margin:18px 0 0; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+
+<div class="modal" id="mPrize"><div class="sheet"><h3>상품 목록</h3><ul id="prizeList"></ul><button class="close" data-close>닫기</button></div></div>
+<div class="modal" id="mHistory"><div class="sheet"><h3>오늘의 당첨 이력</h3><ul id="historyList"></ul><button class="close" data-close>닫기</button></div></div>
+<div class="modal" id="mReward"><div class="ticket">
+  <div class="tag">LUCKY DRAW</div>
+  <canvas class="icon" id="rwIcon" width="240" height="240"></canvas>
+  <h2 id="rwTitle"></h2><p id="rwMsg"></p><div class="dash"></div>
+  <button id="rwOk">확인</button>
+</div></div>
+
+<script>
+/* ================= 설정 (상품·확률은 여기서만 수정) ================= */
+const PRIZES = [
+  // sym: 0 진주, 1 보석, 2 물방울 — 세 릴이 모두 같은 심볼이면 당첨
+  { id:'P1', sym:0, name:'1등 상품',  msg:'진주 세 개! 축하드려요',     weight:10 },
+  { id:'P2', sym:1, name:'2등 상품',  msg:'보석 세 개! 축하드려요',     weight:20 },
+  { id:'P3', sym:2, name:'3등 상품',  msg:'물방울 세 개! 축하드려요',   weight:30 },
+  { id:'MISS', sym:null, name:'아쉬워요', msg:'다음 기회에 다시 도전해 보세요', weight:40 },
+];
+const TL = { // 명세 타이밍(초)
+  uiFadeEnd:.15, camStart:.10, camEnd:.80, spinEnd:1.85, waveStart:1.85, waveEnd:2.30,
+  stop:[2.30,2.65,3.00], dispStart:3.15, dispEnd:3.80, popup:4.0
+};
+/* ==================================================================== */
+
+const W=864, H=1680, S=1.14, MX=432-533*S, MY=48, WATER_Y=MY+1118*S;
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const DPR=Math.min(1.5, window.devicePixelRatio||1); cv.width=W*DPR; cv.height=H*DPR;
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function motion(i,t){
+  const s=Math.sin, a=t*Math.PI/15;
+  if(i===1)return [11*s(3*a+.4)+4*s(a+.8),20*s(4*a+.6)+7*s(2*a),.017*s(3*a+1.2),1];
+  const j=[0,3,4].indexOf(i);if(j<0)return [0,0,0,1];
+  const k=[4,3,2][j], p=[.7,2.5,4.2][j];
+  return [ [10,13,8][j]*s(k*a+p)+3*s(a+p),[14,18,12][j]*s(k*a+p+1)+3*s(2*a+p),.012*s(k*a+p+.7),1+.003*s(k*a+p-1)];
+}
+const ease = {
+  out:x=>1-Math.pow(1-x,3), inout:x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,
+  clamp:x=>Math.max(0,Math.min(1,x))
+};
+
+/* ---------- 이미지 로드 ---------- */
+const imgs={}; let reflection, symSprites=[], reelBG=[];
+function load(n,src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(imgs[n]=i);i.onerror=()=>rej(new Error('이미지 로드 실패: '+src));i.src=src;});}
+
+/* 심볼 스프라이트: 원본 slot.png에서 진주·보석·물방울을 잘라 가장자리를 부드럽게 */
+function makeSprites(){
+  const centers=[[371,632],[541,632],[721,632]], R=76;
+  symSprites=centers.map(([cx,cy])=>{
+    const c=document.createElement('canvas'); c.width=c.height=R*2; const x=c.getContext('2d');
+    x.drawImage(imgs.slot,cx-R,cy-R,R*2,R*2,0,0,R*2,R*2);
+    x.globalCompositeOperation='destination-in';
+    const m=x.createRadialGradient(R,R,R*.52,R,R,R*.98); m.addColorStop(0,'#000');m.addColorStop(1,'#0000');
+    x.fillStyle=m; x.fillRect(0,0,R*2,R*2); return c;
+  });
+}
+/* 릴 바탕: 원본 릴 종이 색의 세로 음영을 샘플링해 그대로 재현 */
+const REELS=[{x:293,w:152},{x:463,w:152},{x:634,w:152}], RY=497, RH=254, CH=254;
+function sampleBG(){
+  const c=document.createElement('canvas'); c.width=imgs.slot.width; c.height=imgs.slot.height;
+  const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(imgs.slot,0,0);
+  reelBG=REELS.map(r=>{
+    const sx=r.x+8, col=x.getImageData(sx,RY,4,RH).data, stops=[];
+    for(let y=0;y<RH;y+=6){let R=0,G=0,B=0;for(let k=0;k<4;k++){const o=(y*4+k)*4;R+=col[o];G+=col[o+1];B+=col[o+2]}
+      stops.push([y/RH,`rgb(${R>>2},${G>>2},${B>>2})`]);}
+    return stops;
+  });
+}
+function buildReflection(){
+  const lit=imgs.relit; reflection=document.createElement('canvas'); reflection.width=1086; reflection.height=1118;
+  const r=reflection.getContext('2d'); r.translate(0,1118); r.scale(1,-1); r.drawImage(lit,0,0); r.setTransform(1,0,0,1,0,0);
+  r.globalCompositeOperation='source-atop'; r.fillStyle='rgba(119,87,125,.36)'; r.fillRect(0,0,1086,1118);
+}
+
+/* ---------- 상태 ---------- */
+const state={ name:'idle', t0:0, prize:null, finals:[0,1,2], drawId:0, granted:new Set(), uiA:1, cam:1, split:0,
+              reel:[{pos:0,v:0,mode:'idle'},{pos:0,v:0,mode:'idle'},{pos:0,v:0,mode:'idle'}], dispY:null, popped:false, muted:false, back:null };
+reelInit();
+function reelInit(){ state.finals=[0,1,2]; state.reel.forEach((r,i)=>{r.pos=i;r.v=0;r.mode='idle';}); }   // 대기: 진주·보석·물방울 (원본 배치)
+
+function pickPrize(){
+  const sum=PRIZES.reduce((a,p)=>a+p.weight,0); let x=Math.random()*sum;
+  for(const p of PRIZES){ if((x-=p.weight)<0) return p; } return PRIZES[PRIZES.length-1];
+}
+function missSet(){ let s; do{ s=[0,1,2].map(()=>Math.floor(Math.random()*3)); }while(s[0]===s[1]&&s[1]===s[2]); return s; }
+
+function start(){
+  if(state.name!=='idle') return;            // 입력 중복 잠금
+  try{
+    const prize=pickPrize();                 // 결과를 먼저 확정
+    state.prize=prize; state.drawId++;
+    state.finals = prize.sym===null ? missSet() : [prize.sym,prize.sym,prize.sym];
+    state.name='zoomSpin'; state.t0=performance.now()/1000; state.popped=false; state.dispY=null;
+    state.reel.forEach(r=>{r.mode='spin';r.v=0;r.stopped=false;r.decel=null;});
+    sfx('lever');
+  }catch(e){ console.error(e); recover(); }
+}
+function recover(){ state.name='idle'; reelInit(); state.cam=1; state.split=0; state.uiA=1; closeModals(); }
+
+/* ---------- 업데이트 ---------- */
+let last=performance.now()/1000;
+function update(now){
+  const dt=Math.min(.05,now-last); last=now;
+  const t = state.name==='idle'||state.name==='back' ? 0 : now-state.t0;
+  if(state.name==='idle'){ state.uiA=Math.min(1,state.uiA+dt*3); return; }
+  if(state.name==='back'){
+    const k=ease.clamp((now-state.back)/.6); state.cam=1+state.camFrom*(1-ease.inout(k)); state.split*=0.9; state.uiA=k;
+    if(k>=1){ state.name='idle'; state.cam=1; state.split=0; state.uiA=1; reelInit(); } return;
+  }
+  const camMax = reduce?1.08:1.20, tm=(reduce?.4:1);
+  state.uiA = 1-ease.clamp(t/TL.uiFadeEnd);
+  state.cam = 1+(camMax-1)*ease.out(ease.clamp((t-TL.camStart)/(TL.camEnd-TL.camStart)));
+  const sp1=ease.out(ease.clamp((t-.1)/.7)), sp2=ease.inout(ease.clamp((t-.8)/1.05));
+  state.split = sp1*1 - sp2*.55;                              // 갈라짐 → 가장자리로 재정착
+
+  state.reel.forEach((r,i)=>{
+    if(r.mode==='spin'){
+      if(t>=.10){ r.v=Math.min(14, r.v+dt*60); }               // 셀/초
+      r.pos+=r.v*dt;
+      const tStop=TL.stop[i], tDec=tStop-.42;
+      if(t>=tDec && !r.decel){                                 // 감속 시작: 목표 위치 계산
+        const D0=r.v*.42/3; let P=Math.ceil(r.pos+D0);
+        while(((P%3)+3)%3!==state.finals[i]) P++;
+        r.decel={p0:r.pos,P,ts:now};
+      }
+      if(r.decel){
+        const k=ease.clamp((now-r.decel.ts)/.42); r.pos=r.decel.p0+(r.decel.P-r.decel.p0)*ease.out(k);
+        if(k>=1){ r.mode='stopped'; r.pos=r.decel.P; r.v=0; sfx('click'); }
+      }
+    }
+  });
+  const allStopped=state.reel.every(r=>r.mode==='stopped');
+  if(t<TL.waveStart) state.name = t<TL.camEnd?'zoomSpin':'fullshotSpin';
+  else if(!allStopped) state.name = (t<TL.waveEnd?'lightWave':'settling');
+  if(allStopped && t>=TL.stop[2]){
+    if(t<TL.dispStart) state.name='settling';
+    else if(t<TL.popup) { state.name='dispensing'; if(state.prize.sym!==null) state.dispY=ease.clamp((t-TL.dispStart)/(TL.dispEnd-TL.dispStart)); }
+    else if(!state.popped){ state.name='reward'; state.popped=true; showReward(); }
+  }
+}
+
+/* ---------- 그리기 ---------- */
+function obj(i,name,x,y,w,t,flip=1,alpha=1,dx0=0){
+  const [dx,dy,r,z]=motion(i,t); g.save(); g.translate(x+dx+dx0,y+dy); g.rotate(r); g.scale(flip*z,z); g.globalAlpha=alpha;
+  g.drawImage(imgs[name],-w/2,-w/3,w,w*2/3); g.restore();
+}
+function reflected(t){
+  const R=355,row=3,freq=.13; g.save(); g.beginPath(); g.rect(-400,WATER_Y,1650,650); g.clip();
+  let halo=g.createRadialGradient(432,WATER_Y+95,20,432,WATER_Y+95,365);halo.addColorStop(0,'rgba(255,193,168,.12)');halo.addColorStop(.45,'rgba(238,180,192,.09)');halo.addColorStop(1,'rgba(238,180,192,0)');
+  g.fillStyle=halo; g.fillRect(32,WATER_Y,800,510);
+  for(let y=0;y<R;y+=row){ const p=y/R, fade=Math.pow(1-p,1.7), w1=Math.sin(y*freq-t*2.1), w2=Math.sin(y*.049+t*1.6),
+    dx=(2+15*p)*w1+(2+5*p)*w2, sy=y/R*1118, sh=row/R*1118, a=(.48+.12*Math.sin(y*.52+t*2.6)+.04*w2)*fade;
+    g.globalAlpha=Math.max(0,a); g.drawImage(reflection,0,sy,1086,sh,MX+dx,WATER_Y+y,1086*S,row+.45); }
+  g.globalAlpha=1;
+  g.save(); g.translate(431,WATER_Y+1); g.scale(1,.037); const q=g.createRadialGradient(0,0,40,0,0,370);
+  q.addColorStop(0,'rgba(59,41,61,.4)');q.addColorStop(.65,'rgba(69,48,75,.21)');q.addColorStop(1,'rgba(69,48,75,0)'); g.fillStyle=q; g.fillRect(-370,-370,740,740); g.restore();
+  g.restore();
+}
+function bulbs(){ const b=[]; for(let x=272;x<=806;x+=34){b.push([x,466]);b.push([x,787]);} for(let y=500;y<=760;y+=34){b.push([262,y]);b.push([813,y]);} return b; }
+const BULBS=bulbs();
+function drawReels(t){
+  g.save(); g.translate(MX,MY); g.scale(S,S);
+  REELS.forEach((rw,i)=>{
+    g.save(); g.beginPath(); g.rect(rw.x,RY,rw.w,RH); g.clip();
+    const gr=g.createLinearGradient(0,RY,0,RY+RH); reelBG[i].forEach(([p,c])=>gr.addColorStop(Math.min(1,p),c)); g.fillStyle=gr; g.fillRect(rw.x,RY,rw.w,RH);
+    const r=state.reel[i], cx=rw.x+rw.w/2, cy=RY+RH/2, spinning=r.mode==='spin';
+    for(let k=Math.floor(r.pos)-2;k<=Math.floor(r.pos)+2;k++){
+      const sym=((k%3)+3)%3, y=cy+(r.pos-k)*CH, spr=symSprites[sym];
+      g.globalAlpha=spinning&&r.v>6?.82:1; g.drawImage(spr,cx-spr.width/2,y-spr.height/2);
+    }
+    g.globalAlpha=1;
+    const sh=g.createLinearGradient(0,RY,0,RY+RH); sh.addColorStop(0,'rgba(60,30,50,.34)');sh.addColorStop(.2,'rgba(60,30,50,0)');sh.addColorStop(.8,'rgba(60,30,50,0)');sh.addColorStop(1,'rgba(60,30,50,.34)');
+    g.fillStyle=sh; g.fillRect(rw.x,RY,rw.w,RH); g.restore();
+  });
+  // 전구 '진주빛 웨이브' (기존 전구만, 좌→우 1회, 20~30% 이내)
+  if(!reduce && t>=TL.waveStart && t<=TL.waveEnd){
+    const k=(t-TL.waveStart)/(TL.waveEnd-TL.waveStart), wx=240+k*600;
+    BULBS.forEach(([x,y])=>{ const d=x-wx;
+      if(Math.abs(d)<64){ const a=.28*(1-Math.abs(d)/64); const rg=g.createRadialGradient(x,y,0,x,y,16); rg.addColorStop(0,`rgba(255,248,230,${a})`);rg.addColorStop(1,'rgba(255,248,230,0)'); g.fillStyle=rg; g.fillRect(x-16,y-16,32,32); }
+      else if(d<0&&d>-130){ g.fillStyle='rgba(90,50,70,.09)'; g.beginPath(); g.arc(x,y,8,0,7); g.fill(); } });
+  }
+  // 배출구 상품 낙하 (마스크 적용 + 짧은 감쇠 착지)
+  if(state.dispY!==null && state.prize && state.prize.sym!==null){
+    g.save(); g.beginPath(); g.rect(310,912,455,116); g.clip();
+    const k=state.dispY, fall=ease.clamp(k/.7), y0=880, y1=985, bounce=k>.7?Math.sin((k-.7)/.3*Math.PI*2)*(1-(k-.7)/.3)*10:0;
+    const y=y0+(y1-y0)*(fall*fall)-Math.abs(bounce), spr=symSprites[state.prize.sym];
+    g.drawImage(spr,541-spr.width*.35,y-spr.height*.35,spr.width*.7,spr.height*.7); g.restore();
+  }
+  g.restore();
+}
+function icon(name,x,y,w=4.4){ g.save(); g.translate(x,y); g.strokeStyle='#fff'; g.lineWidth=w; g.lineCap='round'; g.lineJoin='round';
+  const P=l=>{g.beginPath();l.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.stroke()};
+  if(name==='menu')[-11,0,11].forEach(a=>P([[-16,a],[16,a]]));
+  if(name==='back')P([[6,-13],[-7,0],[6,13]]);
+  if(name==='heart'){g.beginPath();g.moveTo(0,14);g.bezierCurveTo(-30,-4,-11,-23,0,-9);g.bezierCurveTo(11,-23,30,-4,0,14);g.stroke();}
+  if(name==='gear'){g.beginPath();for(let i=0;i<32;i++){const a=i*Math.PI/16,r=i%4<2?16:12;const px=r*Math.cos(a),py=r*Math.sin(a);i?g.lineTo(px,py):g.moveTo(px,py)}g.closePath();g.stroke();g.beginPath();g.arc(0,0,5,0,7);g.stroke();}
+  if(name==='clip'){g.strokeRect(-14,-17,28,34);[-7,2,11].forEach(yy=>P([[-6,yy],[8,yy]]));}
+  g.restore(); }
+function rrect(x,y,w,h,r,fill){ g.beginPath(); g.roundRect(x,y,w,h,r); g.fillStyle=fill; g.fill(); }
+function drawUI(){
+  const a=state.uiA; if(a<=0) return; g.save(); g.globalAlpha=a;
+  let s=g.createLinearGradient(0,30,0,230); s.addColorStop(0,'rgba(42,33,55,.36)');s.addColorStop(.46,'rgba(42,33,55,.16)');s.addColorStop(1,'rgba(42,33,55,0)'); g.fillStyle=s; g.fillRect(0,0,W,230);
+  s=g.createLinearGradient(0,1515,0,1680); s.addColorStop(0,'rgba(37,27,53,0)');s.addColorStop(1,'rgba(37,27,53,.52)'); g.fillStyle=s; g.fillRect(0,1515,W,165);
+  g.shadowColor='rgba(42,28,69,.37)'; g.shadowBlur=5;
+  icon('menu',80,120,5); icon('back',246,120); icon('gear',782,120,4.5);
+  g.font='500 37px "Malgun Gothic","Noto Sans KR",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff'; g.fillText('Jackpot Slot',452,120);
+  icon('clip',120,1592,3.6); icon('heart',432,1592,4.5); icon('back',744,1592);
+  g.shadowBlur=0;
+  const gr=g.createLinearGradient(172,1405,692,1539); gr.addColorStop(0,'#c192b2'); gr.addColorStop(1,'#9680b4');
+  g.beginPath(); g.roundRect(172,1405,520,134,24); g.fillStyle=gr; g.fill(); g.strokeStyle='#f7e9f1'; g.lineWidth=2; g.stroke();
+  g.fillStyle='#fff'; g.font='500 44px "Malgun Gothic","Noto Sans KR",sans-serif'; g.fillText('S T A R T',432,1473);
+  g.restore();
+}
+function draw(now){
+  const t=now; g.setTransform(DPR,0,0,DPR,0,0);
+  g.fillStyle='#8878a0'; g.fillRect(0,0,W,H);
+  g.save(); g.translate(432,640); g.scale(state.cam,state.cam); g.translate(-432,-640);
+  g.drawImage(imgs.lake,-350,0,1260,1680);
+  obj(0,'cloud',42,411,416,t,-1,.83); obj(1,'unicorn',819,373,386,t,1,.96);
+  reflected(t);
+  g.drawImage(imgs.relit,MX,MY,1086*S,1448*S);
+  drawReels(state.name==='idle'||state.name==='back'?0:now-state.t0);
+  obj(3,'cloud',33,1213,625,t,1,1,-state.split*330); obj(4,'cloud',861,1130,590,t,-1,1,state.split*330);
+  g.restore();
+  drawUI();
+}
+
+/* ---------- 팝업·모달·이력 ---------- */
+const $=id=>document.getElementById(id);
+function closeModals(){ document.querySelectorAll('.modal').forEach(m=>m.classList.remove('show')); }
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeModals));
+function today(){ return new Date().toISOString().slice(0,10); }
+function history(){ try{ const h=JSON.parse(localStorage.getItem('slotHistory')||'[]'); return h.filter(x=>x.d===today()); }catch(e){ return []; } }
+function pushHistory(p){ try{ const h=JSON.parse(localStorage.getItem('slotHistory')||'[]'); h.push({d:today(),time:new Date().toLocaleTimeString('ko-KR'),id:p.id,name:p.name}); localStorage.setItem('slotHistory',JSON.stringify(h.slice(-200))); }catch(e){} }
+function showReward(){
+  const p=state.prize, key=state.drawId;
+  if(!state.granted.has(key)){ state.granted.add(key); pushHistory(p); }       // 중복 지급 방지
+  $('rwTitle').textContent=p.name; $('rwMsg').textContent=p.msg;
+  const c=$('rwIcon').getContext('2d'); c.clearRect(0,0,240,240);
+  if(p.sym!==null){ const s=symSprites[p.sym]; c.drawImage(s,0,0,240,240); } else { c.font='110px serif'; c.textAlign='center'; c.fillText('🍀',120,150); }
+  $('mReward').classList.add('show'); sfx('win');
+}
+$('rwOk').addEventListener('click',()=>{ $('mReward').classList.remove('show'); state.camFrom=state.cam-1; state.back=performance.now()/1000; state.name='back'; });
+function listPrizes(){ $('prizeList').innerHTML=PRIZES.filter(p=>p.sym!==null).map(p=>`<li>${p.name}</li>`).join(''); }
+function listHistory(){ const h=history(); $('historyList').innerHTML=h.length?h.map(x=>`<li>${x.time} — ${x.name}</li>`).join(''):'<li>오늘은 아직 당첨 이력이 없어요</li>'; }
+
+/* ---------- 입력 ---------- */
+function pt(e){ const r=cv.getBoundingClientRect(); const p=e.touches?e.touches[0]:e; return [(p.clientX-r.left)/r.width*W,(p.clientY-r.top)/r.height*H]; }
+cv.addEventListener('pointerdown',e=>{
+  if(state.name!=='idle') return; const [x,y]=pt(e); const hit=(cx,cy,r=50)=>Math.hypot(x-cx,y-cy)<r;
+  if(x>172&&x<692&&y>1405&&y<1539) return start();
+  if(hit(120,1592)){ listPrizes(); $('mPrize').classList.add('show'); }
+  else if(hit(432,1592)){ listHistory(); $('mHistory').classList.add('show'); }
+  else if(hit(744,1592)||hit(246,120)){ if(history.length>1) window.history.back(); }
+  else if(hit(782,120)){ state.muted=!state.muted; }
+});
+
+/* ---------- 효과음 (절제, 무음 지원) ---------- */
+let AC=null;
+function sfx(kind){ if(state.muted) return; try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); const o=AC.createOscillator(), gn=AC.createGain();
+  const f={lever:[180,.08,'square'],click:[900,.04,'square'],win:[660,.25,'sine']}[kind]; o.type=f[2]; o.frequency.value=f[0]; gn.gain.value=.05;
+  gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+f[1]); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime+f[1]); }catch(e){} }
+
+/* ---------- 시작 ---------- */
+(async function init(){
+  try{
+    await Promise.all([load('lake','assets/lake.png'),load('cloud','assets/cloud.png'),load('unicorn','assets/unicorn.png'),load('slot','assets/slot.png'),load('relit','assets/relit-slot.png')]);
+    makeSprites(); sampleBG(); buildReflection();
+    (function loop(){ const now=performance.now()/1000; try{ update(now); draw(now); }catch(e){ console.error(e); recover(); } requestAnimationFrame(loop); })();
+    window.LuckySlotV3={start,state,PRIZES,pickPrize};
+  }catch(e){ document.body.insertAdjacentHTML('beforeend','<p style="color:#fff;position:fixed;top:20px;left:20px">'+e.message+'</p>'); }
+})();
+</script>
+</body>
+</html>

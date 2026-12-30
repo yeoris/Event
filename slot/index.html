@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>럭키 슬롯 (기본 틀)</title>
+<style>
+  :root { --bg:#1b1030; --gold:#ffd54a; --red:#ff4d6d; --panel:#2a1750; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         background:radial-gradient(circle at 50% 20%,#3b1d73,var(--bg)); color:#fff;
+         font-family:"Malgun Gothic",system-ui,sans-serif; }
+  .machine { width:min(92vw,560px); padding:20px; border-radius:28px; background:var(--panel);
+             border:4px solid var(--gold); box-shadow:0 0 40px rgba(255,213,74,.35); text-align:center; }
+  h1 { margin:0 0 4px; color:var(--gold); font-size:28px; }
+  .sub { margin:0 0 16px; opacity:.8; font-size:14px; }
+  .reels { display:flex; gap:10px; justify-content:center; padding:14px; border-radius:18px; background:#000; }
+  .reel { width:30%; height:140px; overflow:hidden; border-radius:12px; background:#fff; position:relative; }
+  .strip { position:absolute; left:0; right:0; top:0; will-change:transform; }
+  .cell { height:140px; display:flex; align-items:center; justify-content:center; font-size:72px; color:#222; }
+  .reel.win { animation:pulse .5s ease-in-out 4; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px var(--gold); } }
+  button { margin-top:18px; width:100%; padding:16px; font-size:22px; font-weight:700; border:0; border-radius:16px;
+           color:#fff; background:var(--red); cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .result { margin-top:14px; min-height:34px; font-size:22px; font-weight:700; color:var(--gold); }
+  .log { margin-top:10px; font-size:12px; opacity:.7; }
+  .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.7); z-index:9; }
+  .overlay.show { display:flex; }
+  .card { background:#fff; color:#222; border-radius:24px; padding:32px 28px; width:min(86vw,420px); text-align:center; }
+  .card .big { font-size:64px; }
+  .card h2 { margin:8px 0; font-size:28px; }
+  .card button { background:#5b3bd1; }
+</style>
+</head>
+<body>
+<div class="machine">
+  <h1>🎰 럭키 슬롯</h1>
+  <p class="sub">버튼을 눌러 행운을 뽑아보세요</p>
+  <div class="reels" id="reels"></div>
+  <button id="spin">SPIN</button>
+  <div class="result" id="result"></div>
+  <div class="log" id="log"></div>
+</div>
+<div class="overlay" id="overlay">
+  <div class="card">
+    <div class="big" id="ovIcon"></div>
+    <h2 id="ovTitle"></h2>
+    <p id="ovDesc"></p>
+    <button id="ovClose">확인</button>
+  </div>
+</div>
+
+<script>
+/* ===== 설정: 상품·확률은 여기서만 바꿉니다 ===== */
+const SYMBOLS = ['🍒','🍋','🔔','⭐','7️⃣'];
+const PRIZES = [                       // weight 합계 기준으로 추첨
+  { id:'jackpot', title:'잭팟!',     desc:'세 개가 모두 7️⃣! 대박 상품에 당첨됐어요', symbol:'7️⃣', weight:2  },
+  { id:'big',     title:'1등 당첨',  desc:'⭐ 세 개 — 큰 상품에 당첨됐어요',          symbol:'⭐', weight:8  },
+  { id:'mid',     title:'2등 당첨',  desc:'🔔 세 개 — 좋은 상품에 당첨됐어요',        symbol:'🔔', weight:20 },
+  { id:'small',   title:'3등 당첨',  desc:'🍋 세 개 — 작은 선물에 당첨됐어요',        symbol:'🍋', weight:30 },
+  { id:'miss',    title:'아쉬워요',  desc:'다음 기회에 다시 도전해 보세요!',          symbol:null, weight:40 },
+];
+const CELL_H = 140, SPIN_MS = [1600, 2100, 2600], REEL_COUNT = 3;
+/* ============================================= */
+
+const $ = id => document.getElementById(id);
+const reelsEl = $('reels'), spinBtn = $('spin'), resultEl = $('result'), logEl = $('log');
+const reels = [];
+
+for (let i = 0; i < REEL_COUNT; i++) {
+  const reel = document.createElement('div'); reel.className = 'reel';
+  const strip = document.createElement('div'); strip.className = 'strip';
+  reel.appendChild(strip); reelsEl.appendChild(reel);
+  reels.push({ reel, strip, pos: 0 });
+  setStrip(reels[i], SYMBOLS[i % SYMBOLS.length]);
+}
+
+function cell(sym) { const d = document.createElement('div'); d.className = 'cell'; d.textContent = sym; return d; }
+function setStrip(r, finalSym, extra = 0) {
+  r.strip.innerHTML = '';
+  const n = 20 + extra * 6;
+  for (let k = 0; k < n; k++) r.strip.appendChild(cell(SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)]));
+  r.strip.appendChild(cell(finalSym));
+  r.strip.style.transition = 'none'; r.strip.style.transform = 'translateY(0)';
+  r.total = n;
+}
+
+function drawPrize() {
+  const sum = PRIZES.reduce((a, p) => a + p.weight, 0);
+  let x = Math.random() * sum;
+  for (const p of PRIZES) { if ((x -= p.weight) < 0) return p; }
+  return PRIZES[PRIZES.length - 1];
+}
+function missSymbols() {            // 세 개가 모두 같지 않게
+  let s;
+  do { s = Array.from({length:REEL_COUNT}, () => SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)]); }
+  while (s.every(v => v === s[0]));
+  return s;
+}
+
+let spinning = false;
+function spin() {
+  if (spinning) return;
+  spinning = true; spinBtn.disabled = true; resultEl.textContent = ''; logEl.textContent = '';
+  reels.forEach(r => r.reel.classList.remove('win'));
+  const prize = drawPrize();                                    // 결과를 먼저 확정
+  const finals = prize.symbol ? Array(REEL_COUNT).fill(prize.symbol) : missSymbols();
+  reels.forEach((r, i) => {
+    setStrip(r, finals[i], i);
+    void r.strip.offsetHeight;                                  // 리플로우로 transition 재시작
+    r.strip.style.transition = `transform ${SPIN_MS[i]}ms cubic-bezier(.12,.7,.15,1)`;
+    r.strip.style.transform = `translateY(${-r.total * CELL_H}px)`;
+  });
+  setTimeout(() => finish(prize), SPIN_MS[REEL_COUNT - 1] + 200);
+}
+
+function finish(prize) {
+  spinning = false; spinBtn.disabled = false;
+  if (prize.symbol) reels.forEach(r => r.reel.classList.add('win'));
+  resultEl.textContent = prize.title;
+  logEl.textContent = '결과: ' + prize.id;
+  $('ovIcon').textContent = prize.symbol || '🍀';
+  $('ovTitle').textContent = prize.title;
+  $('ovDesc').textContent = prize.desc;
+  $('overlay').classList.add('show');
+  window.dispatchEvent(new CustomEvent('slot:result', { detail: prize }));  // 4컷 앱 등 외부 연동 지점
+}
+
+spinBtn.addEventListener('click', spin);
+$('ovClose').addEventListener('click', () => $('overlay').classList.remove('show'));
+window.LuckySlot = { spin, drawPrize, PRIZES };   // 시연/시험용
+</script>
+</body>
+</html>
