@@ -450,7 +450,7 @@ function runReveal(from,to,dur,done){                                      // �
 })();
 function layoutMenu(){                                                  // 메뉴 상자를 캔버스(앱 화면)와 같은 영역에 맞춤
   const r=cv.getBoundingClientRect(), b=$('menuBox'), k=r.width/W; b.style.left=(r.left+OX*k)+'px'; b.style.top=r.top+'px'; b.style.width=(SAFE_W*k)+'px'; b.style.height=r.height+'px';
-  menu.shift=OX*VB_W/SAFE_W; menu.gL.setAttribute('transform',`translate(${-menu.shift} 0)`); menu.gR.setAttribute('transform',`translate(${menu.shift} 0)`);
+  menu.shift=OX*VB_W/SAFE_W; menu.gL.setAttribute('transform',`translate(${-menu.shift} 0)`); menu.gR.setAttribute('transform',`translate(${menu.shift} 0)`); menu.objDx=-menu.shift*.55; [menu.obj,menu.obj2].forEach(o=>o.setAttribute('transform',`translate(${menu.objDx} 0)`));   // 대표 오브제는 항목 쪽으로 당겨서 거리를 줄임
 }
 function renderMenu(){
   const n=MENU_ITEMS.length, p=menu.p, rv=menu.rv, u=rv*(.2+(n-1)*STAG+ITEM_DUR);   // u: 마지막 항목 등장이 끝나는 시점이 rv=1
@@ -508,7 +508,7 @@ function confirmMenu(i){
     const xr=x-menu.shift, xl=x+menu.shift;
     if(xr>795&&y<142) return closeMenu();                                                                                                    // X
     let hit=-1; MENU_ITEMS.forEach((_,i)=>{ const a=(i-menu.p)*PHI, cy=ARC.cy+ARC.r*Math.sin(a), cx=ARC.cx+ARC.r*Math.cos(a); if(Math.abs(y-cy)<48&&xl>cx-30&&xl<cx+520) hit=i; });
-    if(hit<0&&xr>460&&xr<830&&y>760&&y<990&&Math.round(menu.p)===2) hit=2;                                                                    // 대표 오브제 터치
+    const xo=xr-menu.objDx; if(hit<0&&xo>460&&xo<830&&y>740&&y<990&&Math.round(menu.p)===2) hit=2; if(hit<0&&xo>480&&xo<810&&y>730&&y<1020&&Math.round(menu.p)===1) hit=1;                                                                    // 대표 오브제 터치
     if(hit<0) return;
     if(Math.abs(hit-menu.p)<.35) confirmMenu(hit); else setMenuTarget(hit);                                                                 // 가운데가 아니면 먼저 가운데로 (선택 확정은 한 번 더)
   });
