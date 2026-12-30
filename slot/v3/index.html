@@ -96,23 +96,22 @@ const SAFE_W=864; let W=SAFE_W, OX=0, DPR=1;
 const QS=new URLSearchParams(location.search), EDIT=QS.get('edit')==='1', PREVIEW=QS.get('preview')==='1';
 const stageEl=document.getElementById('stage');
 let forceAsp=0, LAY=null, PROFILE='r34';                 // forceAsp: 편집 모드에서 기기 비율 강제(0=실제 화면)
-const UI_KEYS=['menu','back','gear','title','clip','heart','backB','start'];
+const UI_KEYS=['menu','gear','clip','heart','backB','start'];
 const UIX={}, UIY={}; let STS=1;
-const UI_PHONE={menu:[80,120],back:[246,120],gear:[782,120],title:[452,120],clip:[120,1592],heart:[432,1592],backB:[744,1592],start:[432,1472]};
+const UI_PHONE={menu:[80,120],gear:[782,120],clip:[80,1592],heart:[432,1592],backB:[782,1592],start:[432,1472]};   // 위·아래 아이콘 좌우 끝 정렬(80 / 782)
 const OBJ_PHONE={cloudB:{x:42,y:411,w:416,sx:1,flip:-1},unicorn:{x:819,y:373,w:386,sx:1,flip:1},cloudL:{x:33,y:1213,w:625,sx:1,flip:1},cloudR:{x:861,y:1130,w:590,sx:1,flip:-1}};
 function defaultLayout(asp){                                // x 값은 모두 '화면 가운데(432)에서의 거리'. 비율이 조금 달라도 가운데 기준으로 유지됨
   const Wn=Math.round(H*asp), ox=(Wn-SAFE_W)/2, z=asp>=.69?1.08:1.04, half=Wn/2/z, c=432;
-  const ui={menu:{x:-ox+90-c,y:120},back:{x:-ox+265-c,y:120},gear:{x:SAFE_W+ox-90-c,y:120},title:{x:10,y:120},
-            clip:{x:-ox+130-c,y:1592},heart:{x:0,y:1592},backB:{x:SAFE_W+ox-130-c,y:1592},start:{x:0,y:1472,s:1}};
-  const items={cloudB:{x:-390,y:411,w:416,sx:1.3,flip:-1},unicorn:{x:387,y:373,w:386,sx:1,flip:1},
-               cloudL:{x:-half+80,y:1213,w:625,sx:1.5,flip:1},cloudR:{x:half-80,y:1130,w:590,sx:1.5,flip:-1}};
+  const e=Wn/2-90, ui={menu:{x:-e,y:120},gear:{x:e,y:120},clip:{x:-e,y:1592},heart:{x:0,y:1592},backB:{x:e,y:1592},start:{x:0,y:1472,s:1}};   // 좌우 끝 여백 동일, 위/아래 같은 줄
+  const items={cloudB:{x:-390,y:411,w:416,sx:1.15,flip:-1},unicorn:{x:387,y:373,w:386,sx:1,flip:1},
+               cloudL:{x:-half+80,y:1213,w:625,sx:1.0,flip:1},cloudR:{x:half-80,y:1130,w:590,sx:1.25,flip:-1}};
   return {z,piv:48,bgS:1,bgDx:0,bgY:0,items,ui};
 }
 function deepMerge(t,src){ for(const k in src){ if(src[k]&&typeof src[k]==='object'&&!Array.isArray(src[k])){ if(!t[k]||typeof t[k]!=='object') t[k]={}; deepMerge(t[k],src[k]); } else t[k]=src[k]; } return t; }
-const LAYOUT_COMMITTED={};                                  // ← 편집 모드에서 '배치 복사'한 값을 여기에 확정해서 넣음
+const LAYOUT_COMMITTED={r34:{items:{cloudB:{x:-459,y:473},unicorn:{x:472,y:368},cloudL:{x:-519,y:1234},cloudR:{x:513,y:1151}}}};                                  // ← 편집 모드에서 '배치 복사'한 값을 여기에 확정해서 넣음
 const LAYOUTS={r34:defaultLayout(.75),r1016:defaultLayout(.625)};
 deepMerge(LAYOUTS,LAYOUT_COMMITTED);
-if(EDIT||PREVIEW){ try{ deepMerge(LAYOUTS,JSON.parse(localStorage.getItem('slotLayoutV1')||'{}')); }catch(e){} }
+if(EDIT||PREVIEW){ try{ deepMerge(LAYOUTS,JSON.parse(localStorage.getItem('slotLayoutV2')||'{}')); }catch(e){} }
 function applyUI(){
   UI_KEYS.forEach(k=>{ if(LAY){ const u=LAY.ui[k]; UIX[k]=432+u.x; UIY[k]=u.y; } else { UIX[k]=UI_PHONE[k][0]; UIY[k]=UI_PHONE[k][1]; } });
   STS=LAY?LAY.ui.start.s:1;
@@ -339,8 +338,8 @@ function drawUI(){
   let s=g.createLinearGradient(0,30,0,230); s.addColorStop(0,'rgba(42,33,55,.36)');s.addColorStop(.46,'rgba(42,33,55,.16)');s.addColorStop(1,'rgba(42,33,55,0)'); g.fillStyle=s; g.fillRect(-OX,0,W,230);
   s=g.createLinearGradient(0,1515,0,1680); s.addColorStop(0,'rgba(37,27,53,0)');s.addColorStop(1,'rgba(37,27,53,.52)'); g.fillStyle=s; g.fillRect(-OX,1515,W,165);
   g.shadowColor='rgba(42,28,69,.37)'; g.shadowBlur=5;
-  icon('menu',UIX.menu,UIY.menu,5); icon('back',UIX.back,UIY.back); icon('gear',UIX.gear,UIY.gear,4.5);
-  g.font='500 37px "Malgun Gothic","Noto Sans KR",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff'; g.fillText('Jackpot Slot',UIX.title,UIY.title);
+  icon('menu',UIX.menu,UIY.menu,5); icon('gear',UIX.gear,UIY.gear,4.5);
+  g.font='500 37px "Malgun Gothic","Noto Sans KR",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff';
   icon('clip',UIX.clip,UIY.clip,3.6); icon('heart',UIX.heart,UIY.heart,4.5); icon('back',UIX.backB,UIY.backB);
   g.shadowBlur=0;
   g.save(); g.translate(UIX.start,UIY.start); g.scale(STS,STS);
@@ -405,7 +404,7 @@ cv.addEventListener('pointerdown',e=>{
   if(Math.abs(x-UIX.start)<260*STS&&Math.abs(y-UIY.start)<67*STS) return start();
   if(hit(UIX.clip,UIY.clip)){ listPrizes(); $('mPrize').classList.add('show'); }
   else if(hit(UIX.heart,UIY.heart)){ listHistory(); $('mHistory').classList.add('show'); }
-  else if(hit(UIX.backB,UIY.backB)||hit(UIX.back,UIY.back)){ if(window.history.length>1) window.history.back(); }
+  else if(hit(UIX.backB,UIY.backB)){ if(window.history.length>1) window.history.back(); }
   else if(hit(UIX.gear,UIY.gear)){ state.muted=!state.muted; }
   else if(hit(UIX.menu,UIY.menu)){ openMenu(); }
 });
@@ -542,7 +541,7 @@ function confirmMenu(i){
    <textarea id="edOut" readonly placeholder="'배치 복사'를 누르면 값이 여기에 나옵니다"></textarea>
    <p class="hint">구름·목마·아이콘·START를 끌어서 옮기세요. 방향키 1px (Shift 10px). 점선 = 폰 화면 영역.</p>`;
   document.body.appendChild(P);
-  const E=id=>document.getElementById(id), LS='slotLayoutV1';
+  const E=id=>document.getElementById(id), LS='slotLayoutV2';
   let sel=null, drag=null;
   const save=()=>{ try{ localStorage.setItem(LS,JSON.stringify(LAYOUTS)); }catch(e){} };
   const SEL_NAMES={cloudB:'뒤 구름',unicorn:'목마',cloudL:'앞 구름(왼)',cloudR:'앞 구름(오)',menu:'메뉴 아이콘',back:'뒤로 아이콘',gear:'설정 아이콘',title:'제목',clip:'상품목록 아이콘',heart:'이력 아이콘',backB:'하단 뒤로',start:'START'};
@@ -582,7 +581,7 @@ function confirmMenu(i){
   const toScene=(x,y)=>[432+(x-432)/LAY.z, LAY.piv+(y-LAY.piv)/LAY.z];
   cv.addEventListener('pointerdown',e=>{
     if(!LAY) return; const [x,y]=pt(e); let hit=null;
-    for(const k of ['start','menu','back','gear','title','clip','heart','backB']) if(inBox(uiBox(k),x,y)){ hit=k; break; }
+    for(const k of ['start','menu','gear','clip','heart','backB']) if(inBox(uiBox(k),x,y)){ hit=k; break; }
     if(!hit){ const [sx,sy]=toScene(x,y); for(const k of ['cloudR','cloudL','unicorn','cloudB']) if(inBox(objBox(k),sx,sy)){ hit=k; break; } }
     sel=hit; refresh(); if(!hit){ drag=null; return; }
     if(isObj(hit)){ const [sx,sy]=toScene(x,y), o=OBJ(hit); drag={k:hit,ox:sx-o.x,oy:sy-o.y}; } else drag={k:hit,ox:x-UIX[hit],oy:y-UIY[hit]};
