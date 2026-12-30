@@ -98,11 +98,12 @@ const stageEl=document.getElementById('stage');
 let forceAsp=0, LAY=null, PROFILE='r34';                 // forceAsp: 편집 모드에서 기기 비율 강제(0=실제 화면)
 const UI_KEYS=['menu','gear','clip','heart','backB','start'];
 const UIX={}, UIY={}; let STS=1;
-const UI_PHONE={menu:[80,120],gear:[782,120],clip:[80,1592],heart:[432,1592],backB:[782,1592],start:[432,1472]};   // 위·아래 아이콘 좌우 끝 정렬(80 / 782)
+const UI_PHONE={menu:[80,120],gear:[782,120],clip:[120,1592],heart:[432,1592],backB:[744,1592],start:[432,1472]};   // 폰: 원래 배치 그대로(상단 제목·< 만 제거)
 const OBJ_PHONE={cloudB:{x:42,y:411,w:416,sx:1,flip:-1},unicorn:{x:819,y:373,w:386,sx:1,flip:1},cloudL:{x:33,y:1213,w:625,sx:1,flip:1},cloudR:{x:861,y:1130,w:590,sx:1,flip:-1}};
 function defaultLayout(asp){                                // x 값은 모두 '화면 가운데(432)에서의 거리'. 비율이 조금 달라도 가운데 기준으로 유지됨
   const Wn=Math.round(H*asp), ox=(Wn-SAFE_W)/2, z=asp>=.69?1.08:1.04, half=Wn/2/z, c=432;
-  const e=Wn/2-90, ui={menu:{x:-e,y:120},gear:{x:e,y:120},clip:{x:-e,y:1592},heart:{x:0,y:1592},backB:{x:e,y:1592},start:{x:0,y:1472,s:1}};   // 좌우 끝 여백 동일, 위/아래 같은 줄
+  // 사용자가 잡은 배치 의도(3:4): 메뉴=왼쪽 위 / 목록·이력·뒤로=왼쪽 아래에 모아서 한 줄 / 설정=오른쪽 아래. 그 의도 그대로 간격·줄·여백만 정리.
+  const e=Wn/2-90, gap=72, ui={menu:{x:-e,y:120},clip:{x:-e,y:1592},heart:{x:-e+gap,y:1592},backB:{x:-e+gap*2,y:1592},gear:{x:e,y:1592},start:{x:0,y:1472,s:1}};
   const items={cloudB:{x:-390,y:411,w:416,sx:1.15,flip:-1},unicorn:{x:387,y:373,w:386,sx:1,flip:1},
                cloudL:{x:-half+80,y:1213,w:625,sx:1.0,flip:1},cloudR:{x:half-80,y:1130,w:590,sx:1.25,flip:-1}};
   return {z,piv:48,bgS:1,bgDx:0,bgY:0,items,ui};
