@@ -109,7 +109,7 @@ function defaultLayout(asp){                                // x 값은 모두 '
   return {z,piv:48,bgS:1,bgDx:0,bgY:0,items,ui};
 }
 function deepMerge(t,src){ for(const k in src){ if(src[k]&&typeof src[k]==='object'&&!Array.isArray(src[k])){ if(!t[k]||typeof t[k]!=='object') t[k]={}; deepMerge(t[k],src[k]); } else t[k]=src[k]; } return t; }
-const LAYOUT_COMMITTED={r34:{items:{cloudB:{x:-459,y:473},unicorn:{x:472,y:368},cloudL:{x:-519,y:1234},cloudR:{x:513,y:1151}}}};                                  // ← 편집 모드에서 '배치 복사'한 값을 여기에 확정해서 넣음
+const LAYOUT_COMMITTED={"r34":{"z":1.08,"piv":48,"bgS":1,"bgDx":0,"bgY":0,"items":{"cloudB":{"x":-459,"y":473,"w":416,"sx":1.15,"flip":-1},"unicorn":{"x":472,"y":368,"w":386,"sx":1,"flip":1},"cloudL":{"x":-519,"y":1234,"w":625,"sx":1,"flip":1},"cloudR":{"x":494.61,"y":1164.8,"w":590,"sx":1.25,"flip":-1}},"ui":{"menu":{"x":-540,"y":120},"clip":{"x":-540,"y":1592},"heart":{"x":-468,"y":1592},"backB":{"x":-396,"y":1592},"gear":{"x":540,"y":1592},"start":{"x":0,"y":1472,"s":1}}},"r1016":{"z":1.04,"piv":48,"bgS":1,"bgDx":0,"bgY":0,"items":{"cloudB":{"x":-390,"y":411,"w":416,"sx":1.15,"flip":-1},"unicorn":{"x":387,"y":373,"w":386,"sx":1,"flip":1},"cloudL":{"x":-396.96,"y":1230.92,"w":625,"sx":1,"flip":1},"cloudR":{"x":424.81,"y":1169.82,"w":590,"sx":1.25,"flip":-1}},"ui":{"menu":{"x":-435,"y":120},"clip":{"x":-435,"y":1592},"heart":{"x":-363,"y":1592},"backB":{"x":-291,"y":1592},"gear":{"x":435,"y":1592},"start":{"x":0,"y":1472,"s":1}}}};   // 확정된 배치(편집 모드 '배치 복사' 값): 3:4 아이패드 / 10:16 갤탭
 const LAYOUTS={r34:defaultLayout(.75),r1016:defaultLayout(.625)};
 deepMerge(LAYOUTS,LAYOUT_COMMITTED);
 if(EDIT||PREVIEW){ try{ deepMerge(LAYOUTS,JSON.parse(localStorage.getItem('slotLayoutV2')||'{}')); }catch(e){} }
