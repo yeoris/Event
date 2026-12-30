@@ -226,7 +226,7 @@ function drawReels(t){
   REELS.forEach((rw,i)=>{
     g.save(); g.beginPath(); g.rect(rw.x,RY,rw.w,RH); g.clip();
     const gr=g.createLinearGradient(0,RY,0,RY+RH); reelBG[i].forEach(([p,c])=>gr.addColorStop(Math.min(1,p),c)); g.fillStyle=gr; g.fillRect(rw.x,RY,rw.w,RH);
-    g.fillStyle='rgba(255,238,244,.34)'; g.fillRect(rw.x,RY,rw.w,RH);          // 릴 바탕 밝게 (심볼 색은 그대로)
+    g.fillStyle='rgba(255,238,244,.50)'; g.fillRect(rw.x,RY,rw.w,RH);          // 릴 바탕 밝게 (심볼 색은 그대로)
     const r=state.reel[i], cx=rw.x+rw.w/2, cy=RY+RH/2, spinning=r.mode==='spin';
     for(let k=Math.floor(r.pos)-2;k<=Math.floor(r.pos)+2;k++){
       const sym=((k%3)+3)%3, y=cy+(r.pos-k)*CH, spr=symSprites[sym];
