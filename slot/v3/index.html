@@ -357,33 +357,48 @@ const MENU_ITEMS=[
   {name:'Capsule Gacha', ready:false},
 ];
 const ARC={cx:-1020,cy:873,r:1166}, PHI=9.43*Math.PI/180, SPACING=191, VB_W=900, VB_H=1746, NS='http://www.w3.org/2000/svg';
-const menu={open:false,p:2,target:2,anim:null,drag:null,els:[],obj:null,wheelT:0,toastT:0};
+const menu={open:false,p:2,target:2,anim:null,drag:null,els:[],arcs:[],obj:null,wheelT:0,toastT:0,rv:1,rvAnim:0};
+const REVEAL_IN=.95, REVEAL_OUT=.35, STAG=.11, ITEM_DUR=.5;               // 펼침 총 시간(초), 닫힘, 항목 간 시차, 항목 개별 등장 시간
+function setReveal(v){ menu.rv=v; renderMenu(); }
+function runReveal(from,to,dur,done){                                      // 메뉴 펼침/접힘 애니메이션
+  cancelAnimationFrame(menu.rvAnim);
+  if(reduce||dur<=0){ setReveal(to); done&&done(); return; }
+  const t0=performance.now(); (function f(){ const k=Math.min(1,(performance.now()-t0)/1000/dur); setReveal(from+(to-from)*k); if(k<1) menu.rvAnim=requestAnimationFrame(f); else done&&done(); })();
+}
 (function buildMenu(){
   const svg=$('menuSvg'), mk=(n,a)=>{const e=document.createElementNS(NS,n); for(const k in a) e.setAttribute(k,a[k]); return e;};
-  svg.appendChild(mk('circle',{cx:ARC.cx,cy:ARC.cy,r:ARC.r,stroke:'#fff','stroke-width':1.7,fill:'none'}));
+  const AR=.92, ax=a=>ARC.cx+ARC.r*Math.cos(a), ay=a=>ARC.cy+ARC.r*Math.sin(a);     // 보이는 범위(±.92rad)의 원호를 위/아래 두 갈래로 — 선택점에서 양쪽으로 펼쳐지며 그려짐
+  [-1,1].forEach(sg=>{ const p=mk('path',{d:`M${ax(0)} ${ay(0)}A${ARC.r} ${ARC.r} 0 0 ${sg>0?1:0} ${ax(sg*AR)} ${ay(sg*AR)}`,stroke:'#fff','stroke-width':1.7,fill:'none',pathLength:100,'stroke-dasharray':'100 100','stroke-dashoffset':0}); svg.appendChild(p); menu.arcs.push(p); });
   const obj=mk('image',{x:472,y:786,width:340,height:174,href:'assets/menu/mini-slot.png'}); obj.style.cursor='pointer'; svg.appendChild(obj); menu.obj=obj;   // 승인된 미니 슬롯 V3 원본 PNG (자르거나 재압축하지 않음)
   MENU_ITEMS.forEach((it,i)=>{
     const g=mk('g',{id:'item-'+i}), dot=mk('circle',{r:7.5,fill:'#fff'}), tx=mk('text',{'font-size':30}); tx.textContent=it.name;     // 이름·점은 이미지가 아닌 실제 SVG 텍스트
     const hit=mk('rect',{class:'hit',x:0,y:-48,width:520,height:96}); g.append(hit,dot,tx); svg.appendChild(g); menu.els.push({g,dot,tx,hit});
   });
-  const x=mk('path',{d:'M819 91l25 25m0-25-25 25',stroke:'#fff','stroke-width':2,'stroke-linecap':'round',fill:'none'}); svg.appendChild(x);
+  const x=mk('path',{d:'M819 91l25 25m0-25-25 25',stroke:'#fff','stroke-width':2,'stroke-linecap':'round',fill:'none'}); svg.appendChild(x); menu.closeEl=x;
   const xh=mk('rect',{class:'hit',x:795,y:66,width:80,height:76,id:'menuClose'}); svg.appendChild(xh); xh.setAttribute('aria-label','닫기');
 })();
 function layoutMenu(){                                                  // 메뉴 상자를 캔버스(앱 화면)와 같은 영역에 맞춤
   const r=cv.getBoundingClientRect(), b=$('menuBox'); b.style.left=r.left+'px'; b.style.top=r.top+'px'; b.style.width=r.width+'px'; b.style.height=r.height+'px';
 }
 function renderMenu(){
-  const p=menu.p;
+  const n=MENU_ITEMS.length, p=menu.p, rv=menu.rv, u=rv*(.2+(n-1)*STAG+ITEM_DUR);   // u: 마지막 항목 등장이 끝나는 시점이 rv=1
+  const arcK=ease.out(Math.min(1,rv/.55));                                  // 원호: 선택점에서 위·아래로 먼저 그려짐
+  menu.arcs.forEach(a=>a.setAttribute('stroke-dashoffset',(100*(1-arcK)).toFixed(2)));
   menu.els.forEach((e,i)=>{
-    const d=i-p, a=d*PHI, ad=Math.abs(d), x=ARC.cx+ARC.r*Math.cos(a), y=ARC.cy+ARC.r*Math.sin(a), vis=ad<=2.6;
+    // Staggered Reveal: 위에서 아래로 시차를 두고, 각 항목이 선택점에서 제 자리로 원호를 따라 미끄러져 나옴
+    const k=Math.max(0,Math.min(1,(u-.2-i*STAG)/ITEM_DUR)), ke=ease.out(k);
+    const d=i-p, a=d*PHI*ke, ad=Math.abs(d), x=ARC.cx+ARC.r*Math.cos(a), y=ARC.cy+ARC.r*Math.sin(a), vis=ad<=2.6;
     const near=Math.max(0,1-ad);
     e.g.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)})`);
     e.dot.setAttribute('r',(7.5+7.5*near).toFixed(2)); e.tx.setAttribute('x',(35).toFixed(0)); e.tx.setAttribute('y',10);
     e.tx.setAttribute('font-weight',ad<.5?700:400);
-    e.g.setAttribute('opacity',vis?(ad<.5?1:.91)*Math.min(1,(2.6-ad)/.6):0);
+    e.g.setAttribute('opacity',(vis?(ad<.5?1:.91)*Math.min(1,(2.6-ad)/.6):0)*k);
     e.hit.setAttribute('x',-20);
   });
-  menu.obj.setAttribute('opacity',Math.max(0,1-Math.abs(2-p)));          // 대표 오브제: Jackpot Slot에서만 (다른 콘텐츠는 별도 제작 예정)
+  const lastK=Math.max(0,Math.min(1,(u-.2-(n-1)*STAG)/ITEM_DUR)), fadeIn=Math.max(0,Math.min(1,(rv-.6)/.4));
+  menu.obj.setAttribute('opacity',Math.max(0,1-Math.abs(2-p))*fadeIn);    // 대표 오브제: Jackpot Slot에서만, 항목 등장 후 부드럽게
+  menu.closeEl&&menu.closeEl.setAttribute('opacity',fadeIn);
+  $('menuHint').style.opacity=lastK;
 }
 function setMenuTarget(t,instant){
   menu.target=Math.max(0,Math.min(MENU_ITEMS.length-1,t));
@@ -395,11 +410,12 @@ function toast(msg){ const t=$('menuToast'); t.textContent=msg; t.classList.add(
 function openMenu(){
   if(state.name!=='idle'||menu.open) return;                            // 추첨·촬영 진행 중에는 열지 않음
   menu.open=true; layoutMenu(); $('menu').classList.add('show'); $('menu').setAttribute('aria-hidden','false');
-  menu.p=menu.target=2; renderMenu(); requestAnimationFrame(()=>$('menu').classList.add('vis'));
+  menu.p=menu.target=2; setReveal(0); requestAnimationFrame(()=>{ $('menu').classList.add('vis'); runReveal(0,1,REVEAL_IN); });
 }
 function closeMenu(){
-  if(!menu.open) return; menu.open=false; $('menu').classList.remove('vis'); $('menu').setAttribute('aria-hidden','true');
-  setTimeout(()=>{ if(!menu.open) $('menu').classList.remove('show'); },reduce?0:260);
+  if(!menu.open) return; menu.open=false; menu.drag=null; $('menu').setAttribute('aria-hidden','true');
+  runReveal(menu.rv,0,REVEAL_OUT*menu.rv,()=>{ if(!menu.open) $('menu').classList.remove('vis'); });         // 접히며 닫힘 → 오버레이 페이드
+  setTimeout(()=>{ if(!menu.open) $('menu').classList.remove('show'); },reduce?0:REVEAL_OUT*1000+260);
 }
 function confirmMenu(i){
   const it=MENU_ITEMS[i];
@@ -409,7 +425,7 @@ function confirmMenu(i){
 }
 (function menuInput(){
   const el=$('menu'), toSvg=(e)=>{ const r=$('menuSvg').getBoundingClientRect(); return [(e.clientX-r.left)/r.width*VB_W,(e.clientY-r.top)/r.height*VB_H,r]; };
-  el.addEventListener('pointerdown',e=>{ if(!menu.open) return; const [x,y,r]=toSvg(e); menu.drag={y0:e.clientY,p0:menu.p,moved:false,sx:x,sy:y,r,last:e.clientY,lt:performance.now(),v:0}; menu.anim=null; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointerdown',e=>{ if(!menu.open||menu.rv<.97) return; /* 펼쳐지는 동안은 입력 무시 */ const [x,y,r]=toSvg(e); menu.drag={y0:e.clientY,p0:menu.p,moved:false,sx:x,sy:y,r,last:e.clientY,lt:performance.now(),v:0}; menu.anim=null; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove',e=>{ const d=menu.drag; if(!d) return; const dy=(e.clientY-d.y0)*VB_H/d.r.height;
     if(Math.abs(e.clientY-d.y0)>8) d.moved=true; if(d.moved){ menu.p=Math.max(-.3,Math.min(MENU_ITEMS.length-.7,d.p0-dy/SPACING)); renderMenu(); }
     const now=performance.now(); d.v=(e.clientY-d.last)/Math.max(1,now-d.lt); d.last=e.clientY; d.lt=now; });
