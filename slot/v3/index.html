@@ -419,7 +419,7 @@ function sfx(kind){ if(state.muted) return; try{ AC=AC||new (window.AudioContext
 /* ---------- 원호 메뉴 ---------- */
 const MENU_ITEMS=[
   {name:'Fortune',       ready:false},
-  {name:'Crane',         ready:false},
+  {name:'Lucky Capsule', ready:true, go:'../crane/'},     // 크레인(럭키 캡슐)
   {name:'Jackpot Slot',  ready:true, go:'close'},                 // 현재 화면
   {name:'Photo Booth',   ready:true, go:'../../'},                 // 기존 4컷 앱(그대로 유지)
   {name:'Capsule Gacha', ready:false},
@@ -622,6 +622,7 @@ function confirmMenu(i){
     makeSprites(); sampleBG(); buildReflection();
     (function loop(){ const now=performance.now()/1000; try{ update(now); draw(now); }catch(e){ console.error(e); recover(); } requestAnimationFrame(loop); })();
     window.LuckySlotV3={start,state,PRIZES,pickPrize};
+    if(QS.get('menu')==='1') setTimeout(openMenu,250);                     // 다른 화면에서 메뉴 버튼으로 돌아왔을 때 바로 펼침
   }catch(e){ document.body.insertAdjacentHTML('beforeend','<p style="color:#fff;position:fixed;top:20px;left:20px">'+e.message+'</p>'); }
 })();
 </script>
