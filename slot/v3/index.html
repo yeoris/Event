@@ -26,11 +26,28 @@
   .ticket h2 { margin:6px 0; font-size:30px; }
   .ticket p { margin:4px 0 0; font-size:16px; }
   .ticket .dash { border-top:2px dashed #d9a9be; margin:18px 0 0; }
+  /* 원호 메뉴: 검정 오버레이(독립 레이어, rgba .88) + SVG 원호·점·텍스트·X */
+  #menu { position:fixed; inset:0; z-index:30; display:none; background:rgba(0,0,0,.88); opacity:0; transition:opacity .25s; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #menu.show { display:block; } #menu.vis { opacity:1; }
+  #menuBox { position:absolute; }
+  #menuSvg { width:100%; height:100%; display:block; font-family:Arial,"Malgun Gothic",sans-serif; }
+  #menuSvg text { fill:#fff; } #menuSvg .hit { fill:transparent; cursor:pointer; }
+  #menuToast { position:absolute; left:50%; bottom:9%; transform:translateX(-50%); padding:12px 22px; border-radius:22px; background:rgba(255,255,255,.14); color:#fff;
+               font:500 18px "Malgun Gothic",Arial,sans-serif; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
+  #menuToast.on { opacity:1; }
+  #menuHint { position:absolute; left:50%; bottom:3.5%; transform:translateX(-50%); color:rgba(255,255,255,.55); font:400 14px "Malgun Gothic",Arial,sans-serif; white-space:nowrap; pointer-events:none; }
+  @media (prefers-reduced-motion: reduce){ #menu, #menuToast { transition:none; } }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
 
+<div id="menu" aria-hidden="true" role="dialog" aria-label="메뉴">
+  <div id="menuBox">
+    <svg id="menuSvg" viewBox="0 0 900 1746" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="menuToast"></div><div id="menuHint">가운데 항목을 누르면 열립니다</div>
+  </div>
+</div>
 <div class="modal" id="mPrize"><div class="sheet"><h3>상품 목록</h3><ul id="prizeList"></ul><button class="close" data-close>닫기</button></div></div>
 <div class="modal" id="mHistory"><div class="sheet"><h3>오늘의 당첨 이력</h3><ul id="historyList"></ul><button class="close" data-close>닫기</button></div></div>
 <div class="modal" id="mReward"><div class="ticket">
@@ -74,46 +91,31 @@ const ease = {
 };
 
 /* ---------- 이미지 로드 ---------- */
-const imgs={}; let reflection, symSprites=[], reelBG=[];
+const imgs={}; let reflection, reelBG=[];
 function load(n,src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(imgs[n]=i);i.onerror=()=>rej(new Error('이미지 로드 실패: '+src));i.src=src;});}
 
-/* 심볼 스프라이트: 원본 slot.png에서 진주·보석·물방울을 잘라 가장자리를 부드럽게 */
-/* 심볼 오려내기: 심볼 주변 배경을 바깥에서부터 채워 지우고(배경은 매끄러운 그라데이션, 심볼 테두리는 급변),
-   얇은 그림자 조각은 제거한 뒤 가장자리를 살짝 부드럽게. 결과 스프라이트는 심볼 경계상자에 딱 맞고 중심이 정확히 가운데. */
-function makeSprites(){
-  const centers=[371,541,721], HALF=72, Y0=558, CW=HALF*2, CHH=138, T=5;
-  const base=document.createElement('canvas'); base.width=imgs.slot.width; base.height=imgs.slot.height;
-  const bx=base.getContext('2d',{willReadFrequently:true}); bx.drawImage(imgs.slot,0,0);
-  const morph=(m,w,h,r,grow)=>{                       // 사각 침식/팽창
-    const o=new Uint8Array(w*h);
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){ let v=grow?0:1;
-      for(let dy=-r;dy<=r&&(grow?!v:v);dy++)for(let dx=-r;dx<=r;dx++){ const a=x+dx,b=y+dy;
-        const s=(a<0||b<0||a>=w||b>=h)?0:m[b*w+a]; if(grow){ if(s){v=1;break;} } else if(!s){v=0;break;} }
-      o[y*w+x]=v; }
-    return o;
-  };
-  symSprites=centers.map(cx=>{
-    const x0=cx-HALF, d=bx.getImageData(x0,Y0,CW,CHH).data, w=CW, h=CHH, bg=new Uint8Array(w*h), q=[];
-    const diff=(a,b)=>Math.max(Math.abs(d[a*4]-d[b*4]),Math.abs(d[a*4+1]-d[b*4+1]),Math.abs(d[a*4+2]-d[b*4+2]));
-    const seed=(a,b)=>{const k=b*w+a; if(!bg[k]){bg[k]=1;q.push(a,b);}};
-    for(let a=0;a<w;a++){seed(a,0);seed(a,h-1);} for(let b=0;b<h;b++){seed(0,b);seed(w-1,b);}
-    while(q.length){ const b=q.pop(), a=q.pop(), k=b*w+a;
-      for(const [da,db] of [[1,0],[-1,0],[0,1],[0,-1]]){ const na=a+da, nb=b+db; if(na<0||nb<0||na>=w||nb>=h) continue; const nk=nb*w+na;
-        if(!bg[nk]&&diff(k,nk)<=T){bg[nk]=1;q.push(na,nb);} } }
-    let m=new Uint8Array(w*h); for(let k=0;k<w*h;k++) m[k]=bg[k]?0:1;
-    m=morph(morph(m,w,h,3,false),w,h,2,true);          // 침식 3 → 팽창 2: 얇은 그림자 조각 제거 + 가장자리 1px 안쪽
-    let minx=w,maxx=0,miny=h,maxy=0; for(let y=0;y<h;y++)for(let x=0;x<w;x++) if(m[y*w+x]){minx=Math.min(minx,x);maxx=Math.max(maxx,x);miny=Math.min(miny,y);maxy=Math.max(maxy,y);}
-    const PAD=4, sw=maxx-minx+1+PAD*2, sh=maxy-miny+1+PAD*2;
-    const full=document.createElement('canvas'); full.width=w; full.height=h; const fx=full.getContext('2d');
-    const img=new ImageData(w,h); for(let k=0;k<w*h;k++){ img.data[k*4]=d[k*4];img.data[k*4+1]=d[k*4+1];img.data[k*4+2]=d[k*4+2];img.data[k*4+3]=m[k]*255; } fx.putImageData(img,0,0);
-    const mask=document.createElement('canvas'); mask.width=w; mask.height=h; const mx=mask.getContext('2d');   // 알파만 1px 흐리게
-    mx.filter='blur(0.9px)'; mx.drawImage(full,0,0); mx.filter='none';
-    fx.globalCompositeOperation='destination-in'; fx.drawImage(mask,0,0);
-    const out=document.createElement('canvas'); out.width=sw; out.height=sh;
-    out.getContext('2d').drawImage(full,minx-PAD,miny-PAD,sw,sh,0,0,sw,sh);
-    return out;
-  });
+/* 심볼: 인계 ZIP의 투명 PNG를 그대로 사용 (재생성·재압축 금지, 투명 영역 보존).
+   PNG마다 캔버스 여백이 달라서(724/1254px) 실제 오브제(알파) 경계상자만 잘라 표시 크기를 맞춘다.
+   릴 = 02_reel_base, 배출구 = 03_dispenser_glossy (같은 번호 = 같은 상품 ID: 0 진주, 1 로즈 쿠션 보석, 2 물방울 펄). */
+const ASSET_REEL=['assets/reel/01_champagne_pearl.png','assets/reel/02_rose_cushion_gem_v2.png','assets/reel/03_pink_teardrop_pearl.png'];
+const ASSET_DISP=['assets/dispenser/01_champagne_pearl_glossy.png','assets/dispenser/02_rose_cushion_gem_glossy.png','assets/dispenser/03_pink_teardrop_pearl_glossy.png'];
+const REEL_BOX=[[96,96],[112,100],[90,108]];     // 릴 안 표시 크기(머신 좌표 px) — 원본 머신의 심볼 크기 기준, 비율 유지하여 안에 맞춤
+const DISP_BOX=[[66,66],[76,66],[60,72]];        // 배출구 표시 크기
+let symSprites=[], dispSprites=[];
+function trimScale(img,box,sup=2.2){               // 알파 경계상자로 자르고 box 안에 비율 유지 축소 (고해상도 유지: sup배 캔버스)
+  const c=document.createElement('canvas'); c.width=img.width; c.height=img.height; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(img,0,0);
+  const d=x.getImageData(0,0,c.width,c.height).data; let minx=c.width,maxx=-1,miny=c.height,maxy=-1;
+  for(let y=0;y<c.height;y++)for(let xx=0;xx<c.width;xx++) if(d[(y*c.width+xx)*4+3]>8){ if(xx<minx)minx=xx; if(xx>maxx)maxx=xx; if(y<miny)miny=y; if(y>maxy)maxy=y; }
+  const bw=maxx-minx+1, bh=maxy-miny+1, k=Math.min(box[0]/bw,box[1]/bh);
+  const o=document.createElement('canvas'); o.width=Math.round(bw*k*sup); o.height=Math.round(bh*k*sup);
+  const ox=o.getContext('2d'); ox.imageSmoothingQuality='high'; ox.drawImage(c,minx,miny,bw,bh,0,0,o.width,o.height);
+  o.logicalW=bw*k; o.logicalH=bh*k; return o;      // 화면에 그릴 때는 logicalW/H 크기로
 }
+function makeSprites(){
+  symSprites=[0,1,2].map(i=>trimScale(imgs['reel'+i],REEL_BOX[i]));
+  dispSprites=[0,1,2].map(i=>trimScale(imgs['disp'+i],DISP_BOX[i]));
+}
+
 /* 릴 바탕: 원본 릴 종이 색의 세로 음영을 샘플링해 그대로 재현 */
 const REELS=[{x:293,w:152},{x:463,w:152},{x:634,w:152}], RY=497, RH=254, CH=254;
 function sampleBG(){
@@ -162,7 +164,7 @@ let last=performance.now()/1000;
 function update(now){
   const dt=Math.min(.05,now-last); last=now;
   const t = state.name==='idle'||state.name==='back' ? 0 : now-state.t0;
-  if(state.name==='idle'){ state.uiA=Math.min(1,state.uiA+dt*3); return; }
+  if(state.name==='idle'){ state.uiA = menu.open ? Math.max(0,state.uiA-dt*8) : Math.min(1,state.uiA+dt*3); return; }   // 메뉴가 열려 있으면 상·하단 UI와 START를 완전히 숨김
   if(state.name==='back'){
     const k=ease.clamp((now-state.back)/.6); state.cam=1+state.camFrom*(1-ease.inout(k)); state.split*=0.9; state.uiA=k; state.dispA=1-k;
     if(k>=1){ state.name='idle'; state.cam=1; state.split=0; state.uiA=1; state.dispY=null; state.dispA=1; reelInit(); } return;
@@ -195,7 +197,7 @@ function update(now){
   else if(!allStopped) state.name = (t<TL.waveEnd?'lightWave':'settling');
   if(allStopped && t>=TL.stop[2]){
     if(t<TL.dispStart) state.name='settling';
-    else if(t<TL.popup) { state.name='dispensing'; if(state.prize.sym!==null) state.dispY=ease.clamp((t-TL.dispStart)/(TL.dispEnd-TL.dispStart)); }
+    else if(t<TL.popup) { state.name='dispensing'; if(state.prize.sym!==null) state.dispY=t-TL.dispStart; }   // 낙하 경과 시간(초)
     else if(!state.popped){ state.name='reward'; state.popped=true; showReward(); }
   }
 }
@@ -227,7 +229,7 @@ function drawReels(t){
     const r=state.reel[i], cx=rw.x+rw.w/2, cy=RY+RH/2, spinning=r.mode==='spin';
     for(let k=Math.floor(r.pos)-2;k<=Math.floor(r.pos)+2;k++){
       const sym=((k%3)+3)%3, y=cy+(r.pos-k)*CH, spr=symSprites[sym];
-      g.globalAlpha=spinning&&r.v>6?.82:1; g.drawImage(spr,cx-spr.width/2,y+6-spr.height/2);   // +6: 원본 심볼 중심선(창 중앙보다 6px 아래)
+      g.globalAlpha=spinning&&r.v>6?.82:1; g.drawImage(spr,cx-spr.logicalW/2,y+6-spr.logicalH/2,spr.logicalW,spr.logicalH);   // +6: 원본 심볼 중심선(창 중앙보다 6px 아래)
     }
     g.globalAlpha=1;
     const sh=g.createLinearGradient(0,RY,0,RY+RH); sh.addColorStop(0,'rgba(60,30,50,.34)');sh.addColorStop(.2,'rgba(60,30,50,0)');sh.addColorStop(.8,'rgba(60,30,50,0)');sh.addColorStop(1,'rgba(60,30,50,.34)');
@@ -242,10 +244,20 @@ function drawReels(t){
   }
   // 배출구 상품 낙하 (마스크 적용 + 짧은 감쇠 착지)
   if(state.dispY!==null && state.prize && state.prize.sym!==null){
-    g.save(); g.globalAlpha=state.dispA===undefined?1:state.dispA; g.beginPath(); g.rect(310,912,455,116); g.clip();
-    const k=state.dispY, fall=ease.clamp(k/.7), y0=880, y1=985, bounce=k>.7?Math.sin((k-.7)/.3*Math.PI*2)*(1-(k-.7)/.3)*10:0;
-    const y=y0+(y1-y0)*(fall*fall)-Math.abs(bounce), spr=symSprites[state.prize.sym];
-    g.drawImage(spr,541-spr.width*.35,y-spr.height*.35,spr.width*.7,spr.height*.7); g.restore();
+    // 같은 상품 ID의 광택 PNG. 배출구 안쪽 영역으로 마스킹(위쪽 패널 뒤에서 나타나 안쪽 바닥에 착지).
+    // 그림자는 PNG에 합치지 않고 런타임 생성: 높이에 따라 크기·투명도 변화, 착지 시 제품 바로 아래 접촉 그림자로 정착.
+    const spr=dispSprites[state.prize.sym], w=spr.logicalW, h=spr.logicalH, cx=541, floorY=1004, restCY=floorY-h/2, startCY=905-h/2;
+    const D=restCY-startCY, T1=.40, T2=.20, T3=.09, hb=9, hb2=2.5, t=Math.max(0,state.dispY);
+    let cy; if(t<T1){ const q=t/T1; cy=startCY+D*q*q; }
+    else if(t<T1+T2){ const u=(t-T1)/T2; cy=restCY-hb*4*u*(1-u); }              // 작은 반동
+    else if(t<T1+T2+T3){ const u=(t-T1-T2)/T3; cy=restCY-hb2*4*u*(1-u); }       // 잔반동
+    else cy=restCY;
+    const H=Math.max(0,restCY-cy), near=1-Math.min(1,H/D);                       // near: 0(높음) → 1(바닥)
+    g.save(); g.globalAlpha=state.dispA===undefined?1:state.dispA; g.beginPath(); g.rect(310,912,455,118); g.clip();
+    const sw=w*(.45+.45*near), sh=Math.max(4,sw*.17), sa=.08+.32*near;           // 접촉 그림자: 낙하 중 작고 옅게 → 착지 시 짧고 진하게
+    g.save(); g.translate(cx,floorY+1); g.scale(1,sh/sw); const sg=g.createRadialGradient(0,0,0,0,0,sw/2);
+    sg.addColorStop(0,`rgba(70,40,62,${sa})`); sg.addColorStop(.6,`rgba(70,40,62,${sa*.55})`); sg.addColorStop(1,'rgba(70,40,62,0)'); g.fillStyle=sg; g.beginPath(); g.arc(0,0,sw/2,0,7); g.fill(); g.restore();
+    g.drawImage(spr,cx-w/2,cy-h/2,w,h); g.restore();
   }
   g.restore();
 }
@@ -298,7 +310,7 @@ function showReward(){
   if(!state.granted.has(key)){ state.granted.add(key); pushHistory(p); }       // 중복 지급 방지
   $('rwTitle').textContent=p.name; $('rwMsg').textContent=p.msg;
   const c=$('rwIcon').getContext('2d'); c.clearRect(0,0,240,240);
-  if(p.sym!==null){ const s=symSprites[p.sym], k=Math.min(220/s.width,220/s.height); c.drawImage(s,120-s.width*k/2,120-s.height*k/2,s.width*k,s.height*k); } else { c.font='110px serif'; c.textAlign='center'; c.fillText('🍀',120,150); }
+  if(p.sym!==null){ const s=dispSprites[p.sym], k=Math.min(220/s.width,220/s.height); c.drawImage(s,120-s.width*k/2,120-s.height*k/2,s.width*k,s.height*k); } else { c.font='110px serif'; c.textAlign='center'; c.fillText('🍀',120,150); }
   $('mReward').classList.add('show'); sfx('win'); state.autoAt=performance.now()/1000+AUTO_RETURN_SEC;
 }
 function returnToIdle(){
@@ -316,8 +328,9 @@ cv.addEventListener('pointerdown',e=>{
   if(x>172&&x<692&&y>1405&&y<1539) return start();
   if(hit(120,1592)){ listPrizes(); $('mPrize').classList.add('show'); }
   else if(hit(432,1592)){ listHistory(); $('mHistory').classList.add('show'); }
-  else if(hit(744,1592)||hit(246,120)){ if(history.length>1) window.history.back(); }
+  else if(hit(744,1592)||hit(246,120)){ if(window.history.length>1) window.history.back(); }
   else if(hit(782,120)){ state.muted=!state.muted; }
+  else if(hit(80,120)){ openMenu(); }
 });
 
 /* ---------- 효과음 (절제, 무음 지원) ---------- */
@@ -326,10 +339,94 @@ function sfx(kind){ if(state.muted) return; try{ AC=AC||new (window.AudioContext
   const f={lever:[180,.08,'square'],click:[900,.04,'square'],win:[660,.25,'sine']}[kind]; o.type=f[2]; o.frequency.value=f[0]; gn.gain.value=.05;
   gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+f[1]); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime+f[1]); }catch(e){} }
 
+/* ---------- 원호 메뉴 ---------- */
+const MENU_ITEMS=[
+  {name:'Fortune',       ready:false},
+  {name:'Crane',         ready:false},
+  {name:'Jackpot Slot',  ready:true, go:'close'},                 // 현재 화면
+  {name:'Photo Booth',   ready:true, go:'../../'},                 // 기존 4컷 앱(그대로 유지)
+  {name:'Capsule Gacha', ready:false},
+];
+const ARC={cx:-1020,cy:873,r:1166}, PHI=9.43*Math.PI/180, SPACING=191, VB_W=900, VB_H=1746, NS='http://www.w3.org/2000/svg';
+const menu={open:false,p:2,target:2,anim:null,drag:null,els:[],obj:null,wheelT:0,toastT:0};
+(function buildMenu(){
+  const svg=$('menuSvg'), mk=(n,a)=>{const e=document.createElementNS(NS,n); for(const k in a) e.setAttribute(k,a[k]); return e;};
+  svg.appendChild(mk('circle',{cx:ARC.cx,cy:ARC.cy,r:ARC.r,stroke:'#fff','stroke-width':1.7,fill:'none'}));
+  const obj=mk('image',{x:472,y:786,width:340,height:174,href:'assets/menu/mini-slot.png'}); obj.style.cursor='pointer'; svg.appendChild(obj); menu.obj=obj;   // 승인된 미니 슬롯 V3 원본 PNG (자르거나 재압축하지 않음)
+  MENU_ITEMS.forEach((it,i)=>{
+    const g=mk('g',{id:'item-'+i}), dot=mk('circle',{r:7.5,fill:'#fff'}), tx=mk('text',{'font-size':30}); tx.textContent=it.name;     // 이름·점은 이미지가 아닌 실제 SVG 텍스트
+    const hit=mk('rect',{class:'hit',x:0,y:-48,width:520,height:96}); g.append(hit,dot,tx); svg.appendChild(g); menu.els.push({g,dot,tx,hit});
+  });
+  const x=mk('path',{d:'M819 91l25 25m0-25-25 25',stroke:'#fff','stroke-width':2,'stroke-linecap':'round',fill:'none'}); svg.appendChild(x);
+  const xh=mk('rect',{class:'hit',x:795,y:66,width:80,height:76,id:'menuClose'}); svg.appendChild(xh); xh.setAttribute('aria-label','닫기');
+})();
+function layoutMenu(){                                                  // 메뉴 상자를 캔버스(앱 화면)와 같은 영역에 맞춤
+  const r=cv.getBoundingClientRect(), b=$('menuBox'); b.style.left=r.left+'px'; b.style.top=r.top+'px'; b.style.width=r.width+'px'; b.style.height=r.height+'px';
+}
+function renderMenu(){
+  const p=menu.p;
+  menu.els.forEach((e,i)=>{
+    const d=i-p, a=d*PHI, ad=Math.abs(d), x=ARC.cx+ARC.r*Math.cos(a), y=ARC.cy+ARC.r*Math.sin(a), vis=ad<=2.6;
+    const near=Math.max(0,1-ad);
+    e.g.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+    e.dot.setAttribute('r',(7.5+7.5*near).toFixed(2)); e.tx.setAttribute('x',(35).toFixed(0)); e.tx.setAttribute('y',10);
+    e.tx.setAttribute('font-weight',ad<.5?700:400);
+    e.g.setAttribute('opacity',vis?(ad<.5?1:.91)*Math.min(1,(2.6-ad)/.6):0);
+    e.hit.setAttribute('x',-20);
+  });
+  menu.obj.setAttribute('opacity',Math.max(0,1-Math.abs(2-p)));          // 대표 오브제: Jackpot Slot에서만 (다른 콘텐츠는 별도 제작 예정)
+}
+function setMenuTarget(t,instant){
+  menu.target=Math.max(0,Math.min(MENU_ITEMS.length-1,t));
+  if(instant||reduce){ menu.p=menu.target; menu.anim=null; renderMenu(); return; }
+  menu.anim={from:menu.p,to:menu.target,t0:performance.now()};
+  (function step(){ if(!menu.anim) return; const k=Math.min(1,(performance.now()-menu.anim.t0)/220); menu.p=menu.anim.from+(menu.anim.to-menu.anim.from)*ease.out(k); renderMenu(); if(k<1) requestAnimationFrame(step); else menu.anim=null; })();
+}
+function toast(msg){ const t=$('menuToast'); t.textContent=msg; t.classList.add('on'); clearTimeout(menu.toastT); menu.toastT=setTimeout(()=>t.classList.remove('on'),1800); }
+function openMenu(){
+  if(state.name!=='idle'||menu.open) return;                            // 추첨·촬영 진행 중에는 열지 않음
+  menu.open=true; layoutMenu(); $('menu').classList.add('show'); $('menu').setAttribute('aria-hidden','false');
+  menu.p=menu.target=2; renderMenu(); requestAnimationFrame(()=>$('menu').classList.add('vis'));
+}
+function closeMenu(){
+  if(!menu.open) return; menu.open=false; $('menu').classList.remove('vis'); $('menu').setAttribute('aria-hidden','true');
+  setTimeout(()=>{ if(!menu.open) $('menu').classList.remove('show'); },reduce?0:260);
+}
+function confirmMenu(i){
+  const it=MENU_ITEMS[i];
+  if(!it.ready) return toast(it.name+' — 준비 중입니다');               // 미개발 항목은 솔직하게 안내
+  if(it.go==='close') return closeMenu();
+  location.href=it.go;                                                  // 기존 4컷 앱으로 이동
+}
+(function menuInput(){
+  const el=$('menu'), toSvg=(e)=>{ const r=$('menuSvg').getBoundingClientRect(); return [(e.clientX-r.left)/r.width*VB_W,(e.clientY-r.top)/r.height*VB_H,r]; };
+  el.addEventListener('pointerdown',e=>{ if(!menu.open) return; const [x,y,r]=toSvg(e); menu.drag={y0:e.clientY,p0:menu.p,moved:false,sx:x,sy:y,r,last:e.clientY,lt:performance.now(),v:0}; menu.anim=null; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove',e=>{ const d=menu.drag; if(!d) return; const dy=(e.clientY-d.y0)*VB_H/d.r.height;
+    if(Math.abs(e.clientY-d.y0)>8) d.moved=true; if(d.moved){ menu.p=Math.max(-.3,Math.min(MENU_ITEMS.length-.7,d.p0-dy/SPACING)); renderMenu(); }
+    const now=performance.now(); d.v=(e.clientY-d.last)/Math.max(1,now-d.lt); d.last=e.clientY; d.lt=now; });
+  el.addEventListener('pointerup',e=>{ const d=menu.drag; menu.drag=null; if(!d) return;
+    if(d.moved){ const fling=-d.v*VB_H/d.r.height*120/SPACING; setMenuTarget(Math.round(menu.p+Math.max(-1,Math.min(1,fling)))); return; }     // 놓으면 가장 가까운 선택점에 스냅 (바로 이동하지 않음)
+    const [x,y]=[d.sx,d.sy];
+    if(x>795&&y<142) return closeMenu();                                                                                                    // X
+    let hit=-1; MENU_ITEMS.forEach((_,i)=>{ const a=(i-menu.p)*PHI, cy=ARC.cy+ARC.r*Math.sin(a), cx=ARC.cx+ARC.r*Math.cos(a); if(Math.abs(y-cy)<48&&x>cx-30&&x<cx+520) hit=i; });
+    if(hit<0&&x>460&&x<830&&y>760&&y<990&&Math.round(menu.p)===2) hit=2;                                                                    // 대표 오브제 터치
+    if(hit<0) return;
+    if(Math.abs(hit-menu.p)<.35) confirmMenu(hit); else setMenuTarget(hit);                                                                 // 가운데가 아니면 먼저 가운데로 (선택 확정은 한 번 더)
+  });
+  el.addEventListener('pointercancel',()=>{ menu.drag=null; setMenuTarget(Math.round(menu.p)); });
+  el.addEventListener('wheel',e=>{ if(!menu.open) return; e.preventDefault(); menu.anim=null; menu.p=Math.max(-.3,Math.min(MENU_ITEMS.length-.7,menu.p+e.deltaY/320)); renderMenu();
+    clearTimeout(menu.wheelT); menu.wheelT=setTimeout(()=>setMenuTarget(Math.round(menu.p)),140); },{passive:false});
+  window.addEventListener('keydown',e=>{ if(!menu.open) return;
+    if(e.key==='Escape') closeMenu(); else if(e.key==='ArrowDown') setMenuTarget(Math.round(menu.target)+1); else if(e.key==='ArrowUp') setMenuTarget(Math.round(menu.target)-1); else if(e.key==='Enter') confirmMenu(Math.round(menu.target)); });
+  window.addEventListener('resize',()=>{ if(menu.open) layoutMenu(); });
+})();
+
 /* ---------- 시작 ---------- */
 (async function init(){
   try{
-    await Promise.all([load('lake','assets/lake.png'),load('cloud','assets/cloud.png'),load('unicorn','assets/unicorn.png'),load('slot','assets/slot.png'),load('relit','assets/relit-slot.png')]);
+    await Promise.all([load('lake','assets/lake.png'),load('cloud','assets/cloud.png'),load('unicorn','assets/unicorn.png'),load('slot','assets/slot.png'),load('relit','assets/relit-slot.png'),
+      load('mini','assets/menu/mini-slot.png'),
+      ...ASSET_REEL.map((s,i)=>load('reel'+i,s)), ...ASSET_DISP.map((s,i)=>load('disp'+i,s))]);
     makeSprites(); sampleBG(); buildReflection();
     (function loop(){ const now=performance.now()/1000; try{ update(now); draw(now); }catch(e){ console.error(e); recover(); } requestAnimationFrame(loop); })();
     window.LuckySlotV3={start,state,PRIZES,pickPrize};
