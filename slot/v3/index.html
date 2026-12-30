@@ -439,7 +439,8 @@ function runReveal(from,to,dur,done){                                      // �
   const svg=gL;
   const AR=.92, ax=a=>ARC.cx+ARC.r*Math.cos(a), ay=a=>ARC.cy+ARC.r*Math.sin(a);     // 보이는 범위(±.92rad)의 원호를 위/아래 두 갈래로 — 선택점에서 양쪽으로 펼쳐지며 그려짐
   [-1,1].forEach(sg=>{ const p=mk('path',{d:`M${ax(0)} ${ay(0)}A${ARC.r} ${ARC.r} 0 0 ${sg>0?1:0} ${ax(sg*AR)} ${ay(sg*AR)}`,stroke:'#fff','stroke-width':1.7,fill:'none',pathLength:100,'stroke-dasharray':'100 100','stroke-dashoffset':0}); svg.appendChild(p); menu.arcs.push(p); });
-  const obj=mk('image',{x:472,y:786,width:340,height:174,href:'assets/menu/mini-slot.png'}); obj.style.cursor='pointer'; gR.appendChild(obj); menu.obj=obj;   // 승인된 미니 슬롯 V3 원본 PNG (자르거나 재압축하지 않음)
+  const obj=mk('image',{x:472,y:786,width:340,height:174,href:'assets/menu/mini-slot.png'}); obj.style.cursor='pointer'; gR.appendChild(obj); menu.obj=obj;
+  const obj2=mk('image',{x:492,y:735,width:300,height:276,href:'assets/menu/mini-crane.png'}); obj2.style.cursor='pointer'; gR.appendChild(obj2); menu.obj2=obj2;   // 미니 크레인(Lucky Capsule 항목 대표 오브제)   // 승인된 미니 슬롯 V3 원본 PNG (자르거나 재압축하지 않음)
   MENU_ITEMS.forEach((it,i)=>{
     const g=mk('g',{id:'item-'+i}), dot=mk('circle',{r:7.5,fill:'#fff'}), tx=mk('text',{'font-size':30}); tx.textContent=it.name;     // 이름·점은 이미지가 아닌 실제 SVG 텍스트
     const hit=mk('rect',{class:'hit',x:0,y:-48,width:520,height:96}); g.append(hit,dot,tx); svg.appendChild(g); menu.els.push({g,dot,tx,hit});
@@ -467,7 +468,8 @@ function renderMenu(){
     e.hit.setAttribute('x',-20);
   });
   const lastK=Math.max(0,Math.min(1,(u-.2-(n-1)*STAG)/ITEM_DUR)), fadeIn=Math.max(0,Math.min(1,(rv-.6)/.4));
-  menu.obj.setAttribute('opacity',Math.max(0,1-Math.abs(2-p))*fadeIn);    // 대표 오브제: Jackpot Slot에서만, 항목 등장 후 부드럽게
+  menu.obj.setAttribute('opacity',Math.max(0,1-Math.abs(2-p))*fadeIn);
+  menu.obj2.setAttribute('opacity',Math.max(0,1-Math.abs(1-p))*fadeIn);    // 대표 오브제: Jackpot Slot에서만, 항목 등장 후 부드럽게
   menu.closeEl&&menu.closeEl.setAttribute('opacity',fadeIn);
   $('menuHint').style.opacity=lastK;
 }
