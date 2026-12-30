@@ -233,8 +233,12 @@ function drawReels(t){
       g.globalAlpha=spinning&&r.v>6?.82:1; g.drawImage(spr,cx-spr.logicalW/2,y+6-spr.logicalH/2,spr.logicalW,spr.logicalH);   // +6: 원본 심볼 중심선(창 중앙보다 6px 아래)
     }
     g.globalAlpha=1;
-    const sh=g.createLinearGradient(0,RY,0,RY+RH); sh.addColorStop(0,'rgba(60,30,50,.16)');sh.addColorStop(.2,'rgba(60,30,50,0)');sh.addColorStop(.8,'rgba(60,30,50,0)');sh.addColorStop(1,'rgba(60,30,50,.16)');
-    g.fillStyle=sh; g.fillRect(rw.x,RY,rw.w,RH); g.restore();
+    const sh=g.createLinearGradient(0,RY,0,RY+RH); sh.addColorStop(0,'rgba(70,34,58,.55)');sh.addColorStop(.12,'rgba(70,34,58,.30)');sh.addColorStop(.3,'rgba(70,34,58,.07)');sh.addColorStop(.5,'rgba(70,34,58,0)');sh.addColorStop(.7,'rgba(70,34,58,.07)');sh.addColorStop(.88,'rgba(70,34,58,.30)');sh.addColorStop(1,'rgba(70,34,58,.55)');
+    g.fillStyle=sh; g.fillRect(rw.x,RY,rw.w,RH);                                  // 원통(드럼) 곡면: 위·아래로 갈수록 확실히 어둡게
+    const sd=g.createLinearGradient(rw.x,0,rw.x+rw.w,0); sd.addColorStop(0,'rgba(70,34,58,.30)');sd.addColorStop(.10,'rgba(70,34,58,.08)');sd.addColorStop(.9,'rgba(70,34,58,.08)');sd.addColorStop(1,'rgba(70,34,58,.30)');
+    g.fillStyle=sd; g.fillRect(rw.x,RY,rw.w,RH);                                  // 좌우 가장자리 안쪽 음영
+    const hl=g.createLinearGradient(0,RY+RH*.12,0,RY+RH*.34); hl.addColorStop(0,'rgba(255,250,252,0)');hl.addColorStop(.5,'rgba(255,250,252,.16)');hl.addColorStop(1,'rgba(255,250,252,0)');
+    g.fillStyle=hl; g.fillRect(rw.x,RY,rw.w,RH); g.restore();                     // 윗부분 부드러운 하이라이트 띠
   });
   // 전구 '진주빛 웨이브' (기존 전구만, 좌→우 1회, 20~30% 이내)
   if(!reduce && t>=TL.waveStart && t<=TL.waveEnd){
