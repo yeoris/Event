@@ -36,6 +36,18 @@
                font:500 18px "Malgun Gothic",Arial,sans-serif; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
   #menuToast.on { opacity:1; }
   #menuHint { position:absolute; left:50%; bottom:3.5%; transform:translateX(-50%); color:rgba(255,255,255,.55); font:400 14px "Malgun Gothic",Arial,sans-serif; white-space:nowrap; pointer-events:none; }
+  body.edit #stage { right:300px; }
+  body.edit #c { outline:2px solid #6b5a8f; }
+  #edPanel { position:fixed; right:0; top:0; bottom:0; width:300px; box-sizing:border-box; padding:12px 14px; overflow:auto; background:#241a36; color:#eee; font:13px/1.4 "Malgun Gothic",Arial,sans-serif; z-index:50; }
+  #edPanel h4 { margin:0 0 8px; font-size:16px; } #edPanel h5 { margin:14px 0 6px; font-size:13px; color:#cdb8ee; }
+  #edPanel .row { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  #edPanel button { background:#3d2f5a; color:#fff; border:1px solid #5b4883; border-radius:8px; padding:7px 10px; font-size:12px; cursor:pointer; }
+  #edPanel button.on { background:#8a6fc4; } #edPanel button.primary { background:#a4569b; flex:1; }
+  #edPanel label { display:grid; grid-template-columns:96px 1fr 44px; align-items:center; gap:6px; margin:4px 0; }
+  #edPanel input[type=range] { width:100%; } #edPanel output { text-align:right; color:#bba8dd; font-size:12px; }
+  #edPanel textarea { width:100%; height:90px; box-sizing:border-box; background:#170f26; color:#cbbbe8; border:1px solid #4a3a6e; border-radius:6px; font-size:11px; }
+  #edPanel .hint { color:#9d8cc0; font-size:12px; } #edNote { color:#ffb4c8; min-height:1em; }
+  #edPanel .off { opacity:.35; pointer-events:none; }
   @media (min-width:700px){ .sheet{ width:min(60vw,560px); } .sheet h3{ font-size:24px; } .sheet li{ font-size:19px; } .ticket{ width:min(56vw,520px); } .ticket h2{ font-size:36px; } .ticket p{ font-size:19px; } }
   @media (prefers-reduced-motion: reduce){ #menu, #menuToast { transition:none; } }
 </style>
@@ -76,33 +88,47 @@ const AUTO_RETURN_SEC = 10;   // 당첨 팝업이 뜬 뒤 이 시간이 지나�
 
 const H=1680, S=1.14, MX=432-533*S, MY=48, WATER_Y=MY+1118*S;
 const cv=document.getElementById('c'), g=cv.getContext('2d');
-/* ---- 화면 맞춤: 폰(세로 길쭉)은 기존 864폭, 태블릿(아이패드·갤탭, 세로/가로)은 가로로 더 넓은 캔버스를 쓰고
-   양옆은 호수 배경으로 이어 채움. 머신·UI는 항상 가운데 864x1680 '안전 영역'에 고정 → 좌표·동작은 폰과 동일 ---- */
-const SAFE_W=864; let W=SAFE_W, OX=0, DPR=1, bgWide=null, lakeBand=null;
-const UIX={menu:80,back:246,gear:782,title:452,clip:120,heart:432,backB:744};   // UI 가로 위치(폰 기준). 태블릿에서는 fitStage가 화면 양끝으로 재배치
+/* ---- 화면 맞춤 ----
+   폰(세로로 길쭉, 가로/세로 < 0.58): 기존 864x1680 그대로.
+   태블릿(아이패드 3:4, 갤탭 10:16 등): 캔버스를 가로로 넓히고 배경 사진을 덮어 씀(블러·늘림 없음).
+   머신·릴은 가운데 고정(가로로 늘리지 않음). 구름·목마·UI는 비율별 배치 데이터(LAYOUTS)로 위치/크기 조정. */
+const SAFE_W=864; let W=SAFE_W, OX=0, DPR=1;
+const QS=new URLSearchParams(location.search), EDIT=QS.get('edit')==='1', PREVIEW=QS.get('preview')==='1';
+const stageEl=document.getElementById('stage');
+let forceAsp=0, LAY=null, PROFILE='r34';                 // forceAsp: 편집 모드에서 기기 비율 강제(0=실제 화면)
+const UI_KEYS=['menu','back','gear','title','clip','heart','backB','start'];
+const UIX={}, UIY={}; let STS=1;
+const UI_PHONE={menu:[80,120],back:[246,120],gear:[782,120],title:[452,120],clip:[120,1592],heart:[432,1592],backB:[744,1592],start:[432,1472]};
+const OBJ_PHONE={cloudB:{x:42,y:411,w:416,sx:1,flip:-1},unicorn:{x:819,y:373,w:386,sx:1,flip:1},cloudL:{x:33,y:1213,w:625,sx:1,flip:1},cloudR:{x:861,y:1130,w:590,sx:1,flip:-1}};
+function defaultLayout(asp){                                // x 값은 모두 '화면 가운데(432)에서의 거리'. 비율이 조금 달라도 가운데 기준으로 유지됨
+  const Wn=Math.round(H*asp), ox=(Wn-SAFE_W)/2, z=asp>=.69?1.08:1.04, half=Wn/2/z, c=432;
+  const ui={menu:{x:-ox+90-c,y:120},back:{x:-ox+265-c,y:120},gear:{x:SAFE_W+ox-90-c,y:120},title:{x:10,y:120},
+            clip:{x:-ox+130-c,y:1592},heart:{x:0,y:1592},backB:{x:SAFE_W+ox-130-c,y:1592},start:{x:0,y:1472,s:1}};
+  const items={cloudB:{x:-390,y:411,w:416,sx:1.3,flip:-1},unicorn:{x:387,y:373,w:386,sx:1,flip:1},
+               cloudL:{x:-half+80,y:1213,w:625,sx:1.5,flip:1},cloudR:{x:half-80,y:1130,w:590,sx:1.5,flip:-1}};
+  return {z,piv:48,bgS:1,bgDx:0,bgY:0,items,ui};
+}
+function deepMerge(t,src){ for(const k in src){ if(src[k]&&typeof src[k]==='object'&&!Array.isArray(src[k])){ if(!t[k]||typeof t[k]!=='object') t[k]={}; deepMerge(t[k],src[k]); } else t[k]=src[k]; } return t; }
+const LAYOUT_COMMITTED={};                                  // ← 편집 모드에서 '배치 복사'한 값을 여기에 확정해서 넣음
+const LAYOUTS={r34:defaultLayout(.75),r1016:defaultLayout(.625)};
+deepMerge(LAYOUTS,LAYOUT_COMMITTED);
+if(EDIT||PREVIEW){ try{ deepMerge(LAYOUTS,JSON.parse(localStorage.getItem('slotLayoutV1')||'{}')); }catch(e){} }
+function applyUI(){
+  UI_KEYS.forEach(k=>{ if(LAY){ const u=LAY.ui[k]; UIX[k]=432+u.x; UIY[k]=u.y; } else { UIX[k]=UI_PHONE[k][0]; UIY[k]=UI_PHONE[k][1]; } });
+  STS=LAY?LAY.ui.start.s:1;
+}
+function OBJ(k){ const o=LAY?LAY.items[k]:null; return o?{x:432+o.x,y:o.y,w:o.w,sx:o.sx,flip:o.flip}:OBJ_PHONE[k]; }
 function fitStage(){
-  const vw=window.innerWidth, vh=window.innerHeight, asp=vw/vh;
-  W=Math.round(Math.max(SAFE_W,Math.min(2240,H*asp))); OX=(W-SAFE_W)/2;
+  const vw=stageEl.clientWidth||window.innerWidth, vh=stageEl.clientHeight||window.innerHeight;
+  let bw=vw, bh=vh; if(forceAsp){ bw=Math.min(vw,vh*forceAsp); bh=bw/forceAsp; }
+  const asp=bw/bh, tablet=asp>=.58;
+  W=tablet?Math.round(Math.min(2240,H*asp)):SAFE_W; OX=(W-SAFE_W)/2;
+  PROFILE=asp<.6875?'r1016':'r34'; LAY=tablet?LAYOUTS[PROFILE]:null;
   DPR=Math.min(1.5, window.devicePixelRatio||1, Math.sqrt(4.5e6/(W*H)));          // 큰 화면에서 픽셀 수 상한(태블릿 성능)
   cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
-  const k=Math.min(vw/W,vh/H); cv.style.width=Math.floor(W*k)+'px'; cv.style.height=Math.floor(H*k)+'px';
-  bgWide=null;
-  if(OX>0){ const m=-OX+90, r=SAFE_W+OX-90; Object.assign(UIX,{menu:m,back:m+175,gear:r,title:432+10,clip:-OX+130,heart:432,backB:SAFE_W+OX-130}); }
-  else Object.assign(UIX,{menu:80,back:246,gear:782,title:452,clip:120,heart:432,backB:744});
+  const k=Math.min(bw/W,bh/H); cv.style.width=Math.floor(W*k)+'px'; cv.style.height=Math.floor(H*k)+'px';
+  applyUI();
   try{ if(menu.open) layoutMenu(); }catch(e){}   /* menu는 아래에서 선언되므로 최초 호출 땐 건너뜀 */
-}
-function buildWideBG(){                                                              // 호수를 아주 작게 줄였다 늘려 부드러운 배경 (필터 미사용: iOS 사파리 호환)
-  const tw=Math.max(8,Math.round(W/48)), th=Math.max(8,Math.round(H/48));
-  const tiny=document.createElement('canvas'); tiny.width=tw; tiny.height=th; const tx=tiny.getContext('2d'); tx.imageSmoothingQuality='high';
-  tx.fillStyle='#8878a0'; tx.fillRect(0,0,tw,th);
-  tx.drawImage(imgs.lake,0,0,tw,th);                                                   // 호수 전체를 화면 폭에 맞춰 늘려 사용(어차피 흐림)
-  const bg=document.createElement('canvas'); bg.width=W; bg.height=H; const bx=bg.getContext('2d'); bx.imageSmoothingEnabled=true; bx.imageSmoothingQuality='high';
-  bx.drawImage(tiny,0,0,W,H); bgWide=bg;
-}
-function buildLakeBand(){                                                            // 선명한 호수: 양끝만 부드럽게 페이드(폰 화면 범위 밖)
-  const b=document.createElement('canvas'); b.width=1260; b.height=1680; const x=b.getContext('2d'); x.drawImage(imgs.lake,0,0,1260,1680);
-  const m=x.createLinearGradient(0,0,1260,0); m.addColorStop(0,'rgba(0,0,0,0)'); m.addColorStop(140/1260,'rgba(0,0,0,1)'); m.addColorStop(1-140/1260,'rgba(0,0,0,1)'); m.addColorStop(1,'rgba(0,0,0,0)');
-  x.globalCompositeOperation='destination-in'; x.fillStyle=m; x.fillRect(0,0,1260,1680); lakeBand=b;
 }
 window.addEventListener('resize',fitStage); window.addEventListener('orientationchange',()=>setTimeout(fitStage,150)); fitStage();
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -232,8 +258,8 @@ function update(now){
 }
 
 /* ---------- 그리기 ---------- */
-function obj(i,name,x,y,w,t,flip=1,alpha=1,dx0=0){
-  const [dx,dy,r,z]=motion(i,t); g.save(); g.translate(x+dx+dx0,y+dy); g.rotate(r); g.scale(flip*z,z); g.globalAlpha=alpha;
+function obj(i,name,x,y,w,t,flip=1,alpha=1,dx0=0,sx=1){
+  const [dx,dy,r,z]=motion(i,t); g.save(); g.translate(x+dx+dx0,y+dy); g.rotate(r); g.scale(flip*z*sx,z); g.globalAlpha=alpha;
   g.drawImage(imgs[name],-w/2,-w/3,w,w*2/3); g.restore();
 }
 function reflected(t){
@@ -313,29 +339,40 @@ function drawUI(){
   let s=g.createLinearGradient(0,30,0,230); s.addColorStop(0,'rgba(42,33,55,.36)');s.addColorStop(.46,'rgba(42,33,55,.16)');s.addColorStop(1,'rgba(42,33,55,0)'); g.fillStyle=s; g.fillRect(-OX,0,W,230);
   s=g.createLinearGradient(0,1515,0,1680); s.addColorStop(0,'rgba(37,27,53,0)');s.addColorStop(1,'rgba(37,27,53,.52)'); g.fillStyle=s; g.fillRect(-OX,1515,W,165);
   g.shadowColor='rgba(42,28,69,.37)'; g.shadowBlur=5;
-  icon('menu',UIX.menu,120,5); icon('back',UIX.back,120); icon('gear',UIX.gear,120,4.5);
-  g.font='500 37px "Malgun Gothic","Noto Sans KR",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff'; g.fillText('Jackpot Slot',UIX.title,120);
-  icon('clip',UIX.clip,1592,3.6); icon('heart',UIX.heart,1592,4.5); icon('back',UIX.backB,1592);
+  icon('menu',UIX.menu,UIY.menu,5); icon('back',UIX.back,UIY.back); icon('gear',UIX.gear,UIY.gear,4.5);
+  g.font='500 37px "Malgun Gothic","Noto Sans KR",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff'; g.fillText('Jackpot Slot',UIX.title,UIY.title);
+  icon('clip',UIX.clip,UIY.clip,3.6); icon('heart',UIX.heart,UIY.heart,4.5); icon('back',UIX.backB,UIY.backB);
   g.shadowBlur=0;
-  const gr=g.createLinearGradient(172,1405,692,1539); gr.addColorStop(0,'#c192b2'); gr.addColorStop(1,'#9680b4');
-  g.beginPath(); g.roundRect(172,1405,520,134,24); g.fillStyle=gr; g.fill(); g.strokeStyle='#f7e9f1'; g.lineWidth=2; g.stroke();
-  g.fillStyle='#fff'; g.font='500 44px "Malgun Gothic","Noto Sans KR",sans-serif'; g.fillText('S T A R T',432,1473);
+  g.save(); g.translate(UIX.start,UIY.start); g.scale(STS,STS);
+  const gr=g.createLinearGradient(-260,-67,260,67); gr.addColorStop(0,'#c192b2'); gr.addColorStop(1,'#9680b4');
+  g.beginPath(); g.roundRect(-260,-67,520,134,24); g.fillStyle=gr; g.fill(); g.strokeStyle='#f7e9f1'; g.lineWidth=2; g.stroke();
+  g.fillStyle='#fff'; g.font='500 44px "Malgun Gothic","Noto Sans KR",sans-serif'; g.fillText('S T A R T',0,1);
   g.restore();
+  g.restore();
+}
+let drawEditOverlay=null;
+function drawBG(){
+  if(!LAY){ g.drawImage(imgs.lake,-350,0,1260,1680); return; }                       // 폰: 기존 호수 그대로
+  const im=imgs.bg, bh=H*LAY.bgS, bw=bh*im.width/im.height; g.imageSmoothingQuality='high';
+  g.drawImage(im,432-bw/2+LAY.bgDx,LAY.bgY,bw,bh);                                   // 태블릿: 사진을 높이에 맞춰 덮음(블러·왜곡 없음)
 }
 function draw(now){
   const t=now; g.setTransform(DPR,0,0,DPR,OX*DPR,0);
   g.fillStyle='#8878a0'; g.fillRect(-OX,0,W,H);
-  const wide=W>1260; if(wide){ if(!bgWide) buildWideBG(); if(!lakeBand) buildLakeBand(); g.drawImage(bgWide,-OX,0,W,H); }
-  g.save(); g.translate(432,640); g.scale(state.cam,state.cam); g.translate(-432,-640);
-  if(OX===0) g.drawImage(imgs.lake,-350,0,1260,1680);                              // 폰: 기존 그대로
-  else g.drawImage(wide?lakeBand:imgs.lake,-OX+(W-1260)/2,0,1260,1680);          // 태블릿: 호수를 화면 가운데에 맞춤
-  obj(0,'cloud',42,411,416,t,-1,.83); obj(1,'unicorn',819,373,386,t,1,.96);
+  g.save();
+  if(LAY){ g.translate(432,LAY.piv); g.scale(LAY.z,LAY.z); g.translate(-432,-LAY.piv); }   // 태블릿 기본 확대(클로즈업)
+  g.translate(432,640); g.scale(state.cam,state.cam); g.translate(-432,-640);
+  drawBG();
+  let o=OBJ('cloudB'); obj(0,'cloud',o.x,o.y,o.w,t,o.flip,.83,0,o.sx);
+  o=OBJ('unicorn'); obj(1,'unicorn',o.x,o.y,o.w,t,o.flip,.96,0,o.sx);
   reflected(t);
   g.drawImage(imgs.relit,MX,MY,1086*S,1448*S);
   drawReels(state.name==='idle'||state.name==='back'?0:now-state.t0);
-  obj(3,'cloud',33,1213,625,t,1,1,-state.split*330); obj(4,'cloud',861,1130,590,t,-1,1,state.split*330);
+  o=OBJ('cloudL'); obj(3,'cloud',o.x,o.y,o.w,t,o.flip,1,-state.split*330,o.sx);
+  o=OBJ('cloudR'); obj(4,'cloud',o.x,o.y,o.w,t,o.flip,1,state.split*330,o.sx);
   g.restore();
   drawUI();
+  if(drawEditOverlay) drawEditOverlay();
 }
 
 /* ---------- 팝업·모달·이력 ---------- */
@@ -364,13 +401,13 @@ function listHistory(){ const h=history(); $('historyList').innerHTML=h.length?h
 /* ---------- 입력 ---------- */
 function pt(e){ const r=cv.getBoundingClientRect(); const p=e.touches?e.touches[0]:e; return [(p.clientX-r.left)/r.width*W-OX,(p.clientY-r.top)/r.height*H]; }
 cv.addEventListener('pointerdown',e=>{
-  if(state.name!=='idle') return; const [x,y]=pt(e); const hit=(cx,cy,r=50)=>Math.hypot(x-cx,y-cy)<r;
-  if(x>172&&x<692&&y>1405&&y<1539) return start();
-  if(hit(UIX.clip,1592)){ listPrizes(); $('mPrize').classList.add('show'); }
-  else if(hit(UIX.heart,1592)){ listHistory(); $('mHistory').classList.add('show'); }
-  else if(hit(UIX.backB,1592)||hit(UIX.back,120)){ if(window.history.length>1) window.history.back(); }
-  else if(hit(UIX.gear,120)){ state.muted=!state.muted; }
-  else if(hit(UIX.menu,120)){ openMenu(); }
+  if(EDIT||state.name!=='idle') return; const [x,y]=pt(e); const hit=(cx,cy,r=50)=>Math.hypot(x-cx,y-cy)<r;
+  if(Math.abs(x-UIX.start)<260*STS&&Math.abs(y-UIY.start)<67*STS) return start();
+  if(hit(UIX.clip,UIY.clip)){ listPrizes(); $('mPrize').classList.add('show'); }
+  else if(hit(UIX.heart,UIY.heart)){ listHistory(); $('mHistory').classList.add('show'); }
+  else if(hit(UIX.backB,UIY.backB)||hit(UIX.back,UIY.back)){ if(window.history.length>1) window.history.back(); }
+  else if(hit(UIX.gear,UIY.gear)){ state.muted=!state.muted; }
+  else if(hit(UIX.menu,UIY.menu)){ openMenu(); }
 });
 
 /* ---------- 효과음 (절제, 무음 지원) ---------- */
@@ -481,11 +518,106 @@ function confirmMenu(i){
   window.addEventListener('resize',()=>{ if(menu.open) layoutMenu(); });
 })();
 
+/* ---------- 배치 편집 모드 (?edit=1) ---------- */
+(function layoutEditor(){
+  if(!EDIT) return;
+  document.body.classList.add('edit');
+  const P=document.createElement('div'); P.id='edPanel';
+  P.innerHTML=`<h4>배치 편집</h4>
+   <div class="row" id="edView"><button data-a=".75">3:4 아이패드</button><button data-a=".625">10:16 갤탭</button><button data-a=".46">폰(확인용)</button></div>
+   <div id="edNote"></div>
+   <h5>선택: <span id="edSel">없음</span></h5>
+   <div id="edObjCtl"><label>너비 <input type="range" id="edW" min="100" max="1600" step="5"><output></output></label>
+   <label>가로 늘림 <input type="range" id="edSX" min="0.4" max="3.5" step="0.05"><output></output></label>
+   <div class="row"><button id="edFlip">좌우 반전</button></div></div>
+   <div id="edStartCtl"><label>START 크기 <input type="range" id="edS" min="0.5" max="1.8" step="0.02"><output></output></label></div>
+   <h5>이 비율 공통</h5>
+   <label>확대 <input type="range" id="edZ" min="1" max="1.6" step="0.01"><output></output></label>
+   <label>확대 기준 높이 <input type="range" id="edPiv" min="0" max="1400" step="10"><output></output></label>
+   <label>배경 확대 <input type="range" id="edBS" min="1" max="1.8" step="0.01"><output></output></label>
+   <label>배경 좌우 <input type="range" id="edBX" min="-900" max="900" step="5"><output></output></label>
+   <label>배경 상하 <input type="range" id="edBY" min="-700" max="700" step="5"><output></output></label>
+   <div class="row"><button id="edTest">추첨 테스트</button><button id="edReset">이 비율 초기화</button></div>
+   <div class="row"><button id="edCopy" class="primary">배치 복사</button></div>
+   <textarea id="edOut" readonly placeholder="'배치 복사'를 누르면 값이 여기에 나옵니다"></textarea>
+   <p class="hint">구름·목마·아이콘·START를 끌어서 옮기세요. 방향키 1px (Shift 10px). 점선 = 폰 화면 영역.</p>`;
+  document.body.appendChild(P);
+  const E=id=>document.getElementById(id), LS='slotLayoutV1';
+  let sel=null, drag=null;
+  const save=()=>{ try{ localStorage.setItem(LS,JSON.stringify(LAYOUTS)); }catch(e){} };
+  const SEL_NAMES={cloudB:'뒤 구름',unicorn:'목마',cloudL:'앞 구름(왼)',cloudR:'앞 구름(오)',menu:'메뉴 아이콘',back:'뒤로 아이콘',gear:'설정 아이콘',title:'제목',clip:'상품목록 아이콘',heart:'이력 아이콘',backB:'하단 뒤로',start:'START'};
+  const isObj=k=>k in OBJ_PHONE;
+  const bind=(id,get,set)=>{ const el=E(id), out=el.parentNode.querySelector('output'); el.addEventListener('input',()=>{ if(!LAY) return; set(+el.value); if(out) out.textContent=(+el.value).toFixed(el.step<1?2:0); applyUI(); save(); });
+    return ()=>{ if(!LAY) return; el.value=get(); if(out) out.textContent=(+el.value).toFixed(el.step<1?2:0); }; };
+  const syncs=[
+    bind('edZ',()=>LAY.z,v=>LAY.z=v), bind('edPiv',()=>LAY.piv,v=>LAY.piv=v), bind('edBS',()=>LAY.bgS,v=>LAY.bgS=v), bind('edBX',()=>LAY.bgDx,v=>LAY.bgDx=v), bind('edBY',()=>LAY.bgY,v=>LAY.bgY=v),
+    bind('edW',()=>sel&&isObj(sel)?LAY.items[sel].w:0,v=>{ if(sel&&isObj(sel)) LAY.items[sel].w=v; }),
+    bind('edSX',()=>sel&&isObj(sel)?LAY.items[sel].sx:1,v=>{ if(sel&&isObj(sel)) LAY.items[sel].sx=v; }),
+    bind('edS',()=>LAY.ui.start.s,v=>LAY.ui.start.s=v)];
+  function refresh(){
+    E('edNote').textContent=LAY?'':'폰 화면은 기존 그대로라 편집 대상이 아닙니다. 3:4 또는 10:16을 고르세요.';
+    ['edPanel'].forEach(()=>{});
+    document.querySelectorAll('#edPanel label, #edPanel .row:not(#edView)').forEach(el=>el.classList.toggle('off',!LAY));
+    E('edSel').textContent=sel?SEL_NAMES[sel]:'없음';
+    E('edObjCtl').style.display=sel&&isObj(sel)?'':'none'; E('edStartCtl').style.display=sel==='start'?'':'none';
+    syncs.forEach(f=>f());
+    document.querySelectorAll('#edView button').forEach(b=>b.classList.toggle('on',+b.dataset.a===forceAsp));
+  }
+  function setView(a){ forceAsp=a; fitStage(); refresh(); }
+  E('edView').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setView(+b.dataset.a); });
+  E('edFlip').addEventListener('click',()=>{ if(LAY&&sel&&isObj(sel)){ LAY.items[sel].flip*=-1; save(); } });
+  E('edTest').addEventListener('click',()=>{ if(state.name==='idle') start(); });
+  E('edReset').addEventListener('click',()=>{ LAYOUTS[PROFILE]=deepMerge(defaultLayout(PROFILE==='r34'?.75:.625),LAYOUT_COMMITTED[PROFILE]||{}); save(); fitStage(); refresh(); });
+  E('edCopy').addEventListener('click',async()=>{
+    const round=(o)=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='number'?Math.round(v*100)/100:v));
+    const txt=JSON.stringify({r34:round(LAYOUTS.r34),r1016:round(LAYOUTS.r1016)});
+    E('edOut').value=txt; E('edOut').select();
+    try{ await navigator.clipboard.writeText(txt); E('edCopy').textContent='복사됨 ✓'; }catch(e){ document.execCommand&&document.execCommand('copy'); E('edCopy').textContent='복사됨 ✓ (아래 상자에서 선택)'; }
+    setTimeout(()=>E('edCopy').textContent='배치 복사',1800);
+  });
+  // ---- 박스 계산 ----
+  const uiBox=k=>{ const x=UIX[k], y=UIY[k]; if(k==='title') return [x-130,y-24,260,48]; if(k==='start') return [x-260*STS,y-67*STS,520*STS,134*STS]; return [x-42,y-42,84,84]; };
+  const objBox=k=>{ const o=OBJ(k); return [o.x-o.w*o.sx/2,o.y-o.w/3,o.w*o.sx,o.w*2/3]; };
+  const inBox=(b,x,y)=>x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3];
+  const toScene=(x,y)=>[432+(x-432)/LAY.z, LAY.piv+(y-LAY.piv)/LAY.z];
+  cv.addEventListener('pointerdown',e=>{
+    if(!LAY) return; const [x,y]=pt(e); let hit=null;
+    for(const k of ['start','menu','back','gear','title','clip','heart','backB']) if(inBox(uiBox(k),x,y)){ hit=k; break; }
+    if(!hit){ const [sx,sy]=toScene(x,y); for(const k of ['cloudR','cloudL','unicorn','cloudB']) if(inBox(objBox(k),sx,sy)){ hit=k; break; } }
+    sel=hit; refresh(); if(!hit){ drag=null; return; }
+    if(isObj(hit)){ const [sx,sy]=toScene(x,y), o=OBJ(hit); drag={k:hit,ox:sx-o.x,oy:sy-o.y}; } else drag={k:hit,ox:x-UIX[hit],oy:y-UIY[hit]};
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!LAY) return; const [x,y]=pt(e);
+    if(!drag){ cv.style.cursor='default'; return; } cv.style.cursor='grabbing';
+    if(isObj(drag.k)){ const [sx,sy]=toScene(x,y), o=LAY.items[drag.k]; o.x=sx-drag.ox-432; o.y=sy-drag.oy; }
+    else { const u=LAY.ui[drag.k]; u.x=x-drag.ox-432; u.y=y-drag.oy; applyUI(); }
+  });
+  const endDrag=()=>{ if(drag){ drag=null; save(); } cv.style.cursor='default'; };
+  cv.addEventListener('pointerup',endDrag); cv.addEventListener('pointercancel',endDrag);
+  window.addEventListener('keydown',e=>{
+    if(!LAY||!sel||!e.key.startsWith('Arrow')||/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; e.preventDefault();
+    const d=e.shiftKey?10:1, dx=e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0, dy=e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0;
+    const o=isObj(sel)?LAY.items[sel]:LAY.ui[sel]; o.x+=dx; o.y+=dy; applyUI(); save();
+  });
+  drawEditOverlay=function(){
+    g.save(); g.lineWidth=2; g.setLineDash([10,8]); g.strokeStyle='rgba(255,255,255,.5)'; g.strokeRect(0,0,SAFE_W,H);       // 폰(안전) 영역
+    g.beginPath(); g.moveTo(432,0); g.lineTo(432,H); g.stroke(); g.setLineDash([]);
+    if(LAY&&sel){ g.strokeStyle='#ffe066'; g.lineWidth=3;
+      if(isObj(sel)){ g.save(); g.translate(432,LAY.piv); g.scale(LAY.z,LAY.z); g.translate(-432,-LAY.piv); const b=objBox(sel); g.lineWidth=3/LAY.z; g.strokeRect(b[0],b[1],b[2],b[3]); g.restore(); }
+      else { const b=uiBox(sel); g.strokeRect(b[0],b[1],b[2],b[3]); } }
+    g.restore();
+  };
+  window.addEventListener('resize',refresh);
+  setView(.75);
+})();
+
 /* ---------- 시작 ---------- */
 (async function init(){
   try{
     await Promise.all([load('lake','assets/lake.png'),load('cloud','assets/cloud.png'),load('unicorn','assets/unicorn.png'),load('slot','assets/slot.png'),load('relit','assets/relit-slot.png'),
-      load('mini','assets/menu/mini-slot.png'),
+      load('mini','assets/menu/mini-slot.png'),load('bg','assets/bg-tablet.webp'),
       ...ASSET_REEL.map((s,i)=>load('reel'+i,s)), ...ASSET_DISP.map((s,i)=>load('disp'+i,s))]);
     makeSprites(); sampleBG(); buildReflection();
     (function loop(){ const now=performance.now()/1000; try{ update(now); draw(now); }catch(e){ console.error(e); recover(); } requestAnimationFrame(loop); })();
