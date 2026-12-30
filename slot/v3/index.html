@@ -7,7 +7,7 @@
 <style>
   html,body { margin:0; height:100%; background:#1d1530; overflow:hidden; touch-action:manipulation; }
   #stage { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
-  #c { display:block; max-width:100vw; max-height:100vh; aspect-ratio:864/1680; height:100vh; width:auto; background:#8878a0; }
+  #c { display:block; background:#8878a0; }
   .modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(30,20,48,.55); z-index:20;
            font-family:"Malgun Gothic","Noto Sans KR",system-ui,sans-serif; }
   .modal.show { display:flex; }
@@ -30,12 +30,13 @@
   #menu { position:fixed; inset:0; z-index:30; display:none; background:rgba(0,0,0,.88); opacity:0; transition:opacity .25s; touch-action:none; user-select:none; -webkit-user-select:none; }
   #menu.show { display:block; } #menu.vis { opacity:1; }
   #menuBox { position:absolute; }
-  #menuSvg { width:100%; height:100%; display:block; font-family:Arial,"Malgun Gothic",sans-serif; }
+  #menuSvg { width:100%; height:100%; display:block; overflow:visible; font-family:Arial,"Malgun Gothic",sans-serif; }
   #menuSvg text { fill:#fff; } #menuSvg .hit { fill:transparent; cursor:pointer; }
   #menuToast { position:absolute; left:50%; bottom:9%; transform:translateX(-50%); padding:12px 22px; border-radius:22px; background:rgba(255,255,255,.14); color:#fff;
                font:500 18px "Malgun Gothic",Arial,sans-serif; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
   #menuToast.on { opacity:1; }
   #menuHint { position:absolute; left:50%; bottom:3.5%; transform:translateX(-50%); color:rgba(255,255,255,.55); font:400 14px "Malgun Gothic",Arial,sans-serif; white-space:nowrap; pointer-events:none; }
+  @media (min-width:700px){ .sheet{ width:min(60vw,560px); } .sheet h3{ font-size:24px; } .sheet li{ font-size:19px; } .ticket{ width:min(56vw,520px); } .ticket h2{ font-size:36px; } .ticket p{ font-size:19px; } }
   @media (prefers-reduced-motion: reduce){ #menu, #menuToast { transition:none; } }
 </style>
 </head>
@@ -73,9 +74,37 @@ const TL = { // 명세 타이밍(초)
 const AUTO_RETURN_SEC = 10;   // 당첨 팝업이 뜬 뒤 이 시간이 지나면 상품이 사라지고 초기 화면으로 자동 복귀 (확인 버튼을 누르면 즉시)
 /* ==================================================================== */
 
-const W=864, H=1680, S=1.14, MX=432-533*S, MY=48, WATER_Y=MY+1118*S;
+const H=1680, S=1.14, MX=432-533*S, MY=48, WATER_Y=MY+1118*S;
 const cv=document.getElementById('c'), g=cv.getContext('2d');
-const DPR=Math.min(1.5, window.devicePixelRatio||1); cv.width=W*DPR; cv.height=H*DPR;
+/* ---- 화면 맞춤: 폰(세로 길쭉)은 기존 864폭, 태블릿(아이패드·갤탭, 세로/가로)은 가로로 더 넓은 캔버스를 쓰고
+   양옆은 호수 배경으로 이어 채움. 머신·UI는 항상 가운데 864x1680 '안전 영역'에 고정 → 좌표·동작은 폰과 동일 ---- */
+const SAFE_W=864; let W=SAFE_W, OX=0, DPR=1, bgWide=null, lakeBand=null;
+const UIX={menu:80,back:246,gear:782,title:452,clip:120,heart:432,backB:744};   // UI 가로 위치(폰 기준). 태블릿에서는 fitStage가 화면 양끝으로 재배치
+function fitStage(){
+  const vw=window.innerWidth, vh=window.innerHeight, asp=vw/vh;
+  W=Math.round(Math.max(SAFE_W,Math.min(2240,H*asp))); OX=(W-SAFE_W)/2;
+  DPR=Math.min(1.5, window.devicePixelRatio||1, Math.sqrt(4.5e6/(W*H)));          // 큰 화면에서 픽셀 수 상한(태블릿 성능)
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  const k=Math.min(vw/W,vh/H); cv.style.width=Math.floor(W*k)+'px'; cv.style.height=Math.floor(H*k)+'px';
+  bgWide=null;
+  if(OX>0){ const m=-OX+90, r=SAFE_W+OX-90; Object.assign(UIX,{menu:m,back:m+175,gear:r,title:432+10,clip:-OX+130,heart:432,backB:SAFE_W+OX-130}); }
+  else Object.assign(UIX,{menu:80,back:246,gear:782,title:452,clip:120,heart:432,backB:744});
+  try{ if(menu.open) layoutMenu(); }catch(e){}   /* menu는 아래에서 선언되므로 최초 호출 땐 건너뜀 */
+}
+function buildWideBG(){                                                              // 호수를 아주 작게 줄였다 늘려 부드러운 배경 (필터 미사용: iOS 사파리 호환)
+  const tw=Math.max(8,Math.round(W/48)), th=Math.max(8,Math.round(H/48));
+  const tiny=document.createElement('canvas'); tiny.width=tw; tiny.height=th; const tx=tiny.getContext('2d'); tx.imageSmoothingQuality='high';
+  tx.fillStyle='#8878a0'; tx.fillRect(0,0,tw,th);
+  tx.drawImage(imgs.lake,0,0,tw,th);                                                   // 호수 전체를 화면 폭에 맞춰 늘려 사용(어차피 흐림)
+  const bg=document.createElement('canvas'); bg.width=W; bg.height=H; const bx=bg.getContext('2d'); bx.imageSmoothingEnabled=true; bx.imageSmoothingQuality='high';
+  bx.drawImage(tiny,0,0,W,H); bgWide=bg;
+}
+function buildLakeBand(){                                                            // 선명한 호수: 양끝만 부드럽게 페이드(폰 화면 범위 밖)
+  const b=document.createElement('canvas'); b.width=1260; b.height=1680; const x=b.getContext('2d'); x.drawImage(imgs.lake,0,0,1260,1680);
+  const m=x.createLinearGradient(0,0,1260,0); m.addColorStop(0,'rgba(0,0,0,0)'); m.addColorStop(140/1260,'rgba(0,0,0,1)'); m.addColorStop(1-140/1260,'rgba(0,0,0,1)'); m.addColorStop(1,'rgba(0,0,0,0)');
+  x.globalCompositeOperation='destination-in'; x.fillStyle=m; x.fillRect(0,0,1260,1680); lakeBand=b;
+}
+window.addEventListener('resize',fitStage); window.addEventListener('orientationchange',()=>setTimeout(fitStage,150)); fitStage();
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function motion(i,t){
@@ -208,7 +237,7 @@ function obj(i,name,x,y,w,t,flip=1,alpha=1,dx0=0){
   g.drawImage(imgs[name],-w/2,-w/3,w,w*2/3); g.restore();
 }
 function reflected(t){
-  const R=355,row=3,freq=.13; g.save(); g.beginPath(); g.rect(-400,WATER_Y,1650,650); g.clip();
+  const R=355,row=3,freq=.13; g.save(); g.beginPath(); g.rect(-OX-400,WATER_Y,W+800,650); g.clip();
   let halo=g.createRadialGradient(432,WATER_Y+95,20,432,WATER_Y+95,365);halo.addColorStop(0,'rgba(255,193,168,.12)');halo.addColorStop(.45,'rgba(238,180,192,.09)');halo.addColorStop(1,'rgba(238,180,192,0)');
   g.fillStyle=halo; g.fillRect(32,WATER_Y,800,510);
   for(let y=0;y<R;y+=row){ const p=y/R, fade=Math.pow(1-p,1.7), w1=Math.sin(y*freq-t*2.1), w2=Math.sin(y*.049+t*1.6),
@@ -281,12 +310,12 @@ function icon(name,x,y,w=4.4){ g.save(); g.translate(x,y); g.strokeStyle='#fff';
 function rrect(x,y,w,h,r,fill){ g.beginPath(); g.roundRect(x,y,w,h,r); g.fillStyle=fill; g.fill(); }
 function drawUI(){
   const a=state.uiA; if(a<=0) return; g.save(); g.globalAlpha=a;
-  let s=g.createLinearGradient(0,30,0,230); s.addColorStop(0,'rgba(42,33,55,.36)');s.addColorStop(.46,'rgba(42,33,55,.16)');s.addColorStop(1,'rgba(42,33,55,0)'); g.fillStyle=s; g.fillRect(0,0,W,230);
-  s=g.createLinearGradient(0,1515,0,1680); s.addColorStop(0,'rgba(37,27,53,0)');s.addColorStop(1,'rgba(37,27,53,.52)'); g.fillStyle=s; g.fillRect(0,1515,W,165);
+  let s=g.createLinearGradient(0,30,0,230); s.addColorStop(0,'rgba(42,33,55,.36)');s.addColorStop(.46,'rgba(42,33,55,.16)');s.addColorStop(1,'rgba(42,33,55,0)'); g.fillStyle=s; g.fillRect(-OX,0,W,230);
+  s=g.createLinearGradient(0,1515,0,1680); s.addColorStop(0,'rgba(37,27,53,0)');s.addColorStop(1,'rgba(37,27,53,.52)'); g.fillStyle=s; g.fillRect(-OX,1515,W,165);
   g.shadowColor='rgba(42,28,69,.37)'; g.shadowBlur=5;
-  icon('menu',80,120,5); icon('back',246,120); icon('gear',782,120,4.5);
-  g.font='500 37px "Malgun Gothic","Noto Sans KR",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff'; g.fillText('Jackpot Slot',452,120);
-  icon('clip',120,1592,3.6); icon('heart',432,1592,4.5); icon('back',744,1592);
+  icon('menu',UIX.menu,120,5); icon('back',UIX.back,120); icon('gear',UIX.gear,120,4.5);
+  g.font='500 37px "Malgun Gothic","Noto Sans KR",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff'; g.fillText('Jackpot Slot',UIX.title,120);
+  icon('clip',UIX.clip,1592,3.6); icon('heart',UIX.heart,1592,4.5); icon('back',UIX.backB,1592);
   g.shadowBlur=0;
   const gr=g.createLinearGradient(172,1405,692,1539); gr.addColorStop(0,'#c192b2'); gr.addColorStop(1,'#9680b4');
   g.beginPath(); g.roundRect(172,1405,520,134,24); g.fillStyle=gr; g.fill(); g.strokeStyle='#f7e9f1'; g.lineWidth=2; g.stroke();
@@ -294,10 +323,12 @@ function drawUI(){
   g.restore();
 }
 function draw(now){
-  const t=now; g.setTransform(DPR,0,0,DPR,0,0);
-  g.fillStyle='#8878a0'; g.fillRect(0,0,W,H);
+  const t=now; g.setTransform(DPR,0,0,DPR,OX*DPR,0);
+  g.fillStyle='#8878a0'; g.fillRect(-OX,0,W,H);
+  const wide=W>1260; if(wide){ if(!bgWide) buildWideBG(); if(!lakeBand) buildLakeBand(); g.drawImage(bgWide,-OX,0,W,H); }
   g.save(); g.translate(432,640); g.scale(state.cam,state.cam); g.translate(-432,-640);
-  g.drawImage(imgs.lake,-350,0,1260,1680);
+  if(OX===0) g.drawImage(imgs.lake,-350,0,1260,1680);                              // 폰: 기존 그대로
+  else g.drawImage(wide?lakeBand:imgs.lake,-OX+(W-1260)/2,0,1260,1680);          // 태블릿: 호수를 화면 가운데에 맞춤
   obj(0,'cloud',42,411,416,t,-1,.83); obj(1,'unicorn',819,373,386,t,1,.96);
   reflected(t);
   g.drawImage(imgs.relit,MX,MY,1086*S,1448*S);
@@ -331,15 +362,15 @@ function listPrizes(){ $('prizeList').innerHTML=PRIZES.filter(p=>p.sym!==null).m
 function listHistory(){ const h=history(); $('historyList').innerHTML=h.length?h.map(x=>`<li>${x.time} — ${x.name}</li>`).join(''):'<li>오늘은 아직 당첨 이력이 없어요</li>'; }
 
 /* ---------- 입력 ---------- */
-function pt(e){ const r=cv.getBoundingClientRect(); const p=e.touches?e.touches[0]:e; return [(p.clientX-r.left)/r.width*W,(p.clientY-r.top)/r.height*H]; }
+function pt(e){ const r=cv.getBoundingClientRect(); const p=e.touches?e.touches[0]:e; return [(p.clientX-r.left)/r.width*W-OX,(p.clientY-r.top)/r.height*H]; }
 cv.addEventListener('pointerdown',e=>{
   if(state.name!=='idle') return; const [x,y]=pt(e); const hit=(cx,cy,r=50)=>Math.hypot(x-cx,y-cy)<r;
   if(x>172&&x<692&&y>1405&&y<1539) return start();
-  if(hit(120,1592)){ listPrizes(); $('mPrize').classList.add('show'); }
-  else if(hit(432,1592)){ listHistory(); $('mHistory').classList.add('show'); }
-  else if(hit(744,1592)||hit(246,120)){ if(window.history.length>1) window.history.back(); }
-  else if(hit(782,120)){ state.muted=!state.muted; }
-  else if(hit(80,120)){ openMenu(); }
+  if(hit(UIX.clip,1592)){ listPrizes(); $('mPrize').classList.add('show'); }
+  else if(hit(UIX.heart,1592)){ listHistory(); $('mHistory').classList.add('show'); }
+  else if(hit(UIX.backB,1592)||hit(UIX.back,120)){ if(window.history.length>1) window.history.back(); }
+  else if(hit(UIX.gear,120)){ state.muted=!state.muted; }
+  else if(hit(UIX.menu,120)){ openMenu(); }
 });
 
 /* ---------- 효과음 (절제, 무음 지원) ---------- */
@@ -357,7 +388,7 @@ const MENU_ITEMS=[
   {name:'Capsule Gacha', ready:false},
 ];
 const ARC={cx:-1020,cy:873,r:1166}, PHI=9.43*Math.PI/180, SPACING=191, VB_W=900, VB_H=1746, NS='http://www.w3.org/2000/svg';
-const menu={open:false,p:2,target:2,anim:null,drag:null,els:[],arcs:[],obj:null,wheelT:0,toastT:0,rv:1,rvAnim:0};
+const menu={shift:0,open:false,p:2,target:2,anim:null,drag:null,els:[],arcs:[],obj:null,wheelT:0,toastT:0,rv:1,rvAnim:0};
 const REVEAL_IN=.95, REVEAL_OUT=.35, STAG=.09, ITEM_DUR=.55;               // 펼침 총 시간(초), 닫힘, 항목 간 시차, 항목 개별 등장 시간
 function setReveal(v){ menu.rv=v; renderMenu(); }
 function runReveal(from,to,dur,done){                                      // 메뉴 펼침/접힘 애니메이션
@@ -366,19 +397,22 @@ function runReveal(from,to,dur,done){                                      // �
   const t0=performance.now(); (function f(){ const k=Math.min(1,(performance.now()-t0)/1000/dur); setReveal(from+(to-from)*k); if(k<1) menu.rvAnim=requestAnimationFrame(f); else done&&done(); })();
 }
 (function buildMenu(){
-  const svg=$('menuSvg'), mk=(n,a)=>{const e=document.createElementNS(NS,n); for(const k in a) e.setAttribute(k,a[k]); return e;};
+  const svg0=$('menuSvg'), mk=(n,a)=>{const e=document.createElementNS(NS,n); for(const k in a) e.setAttribute(k,a[k]); return e;};
+  const gL=mk('g',{id:'menuL'}), gR=mk('g',{id:'menuR'}); svg0.append(gL,gR); menu.gL=gL; menu.gR=gR;      // 왼쪽 묶음(원호·항목) / 오른쪽 묶음(오브제·닫기)
+  const svg=gL;
   const AR=.92, ax=a=>ARC.cx+ARC.r*Math.cos(a), ay=a=>ARC.cy+ARC.r*Math.sin(a);     // 보이는 범위(±.92rad)의 원호를 위/아래 두 갈래로 — 선택점에서 양쪽으로 펼쳐지며 그려짐
   [-1,1].forEach(sg=>{ const p=mk('path',{d:`M${ax(0)} ${ay(0)}A${ARC.r} ${ARC.r} 0 0 ${sg>0?1:0} ${ax(sg*AR)} ${ay(sg*AR)}`,stroke:'#fff','stroke-width':1.7,fill:'none',pathLength:100,'stroke-dasharray':'100 100','stroke-dashoffset':0}); svg.appendChild(p); menu.arcs.push(p); });
-  const obj=mk('image',{x:472,y:786,width:340,height:174,href:'assets/menu/mini-slot.png'}); obj.style.cursor='pointer'; svg.appendChild(obj); menu.obj=obj;   // 승인된 미니 슬롯 V3 원본 PNG (자르거나 재압축하지 않음)
+  const obj=mk('image',{x:472,y:786,width:340,height:174,href:'assets/menu/mini-slot.png'}); obj.style.cursor='pointer'; gR.appendChild(obj); menu.obj=obj;   // 승인된 미니 슬롯 V3 원본 PNG (자르거나 재압축하지 않음)
   MENU_ITEMS.forEach((it,i)=>{
     const g=mk('g',{id:'item-'+i}), dot=mk('circle',{r:7.5,fill:'#fff'}), tx=mk('text',{'font-size':30}); tx.textContent=it.name;     // 이름·점은 이미지가 아닌 실제 SVG 텍스트
     const hit=mk('rect',{class:'hit',x:0,y:-48,width:520,height:96}); g.append(hit,dot,tx); svg.appendChild(g); menu.els.push({g,dot,tx,hit});
   });
-  const x=mk('path',{d:'M819 91l25 25m0-25-25 25',stroke:'#fff','stroke-width':2,'stroke-linecap':'round',fill:'none'}); svg.appendChild(x); menu.closeEl=x;
-  const xh=mk('rect',{class:'hit',x:795,y:66,width:80,height:76,id:'menuClose'}); svg.appendChild(xh); xh.setAttribute('aria-label','닫기');
+  const x=mk('path',{d:'M819 91l25 25m0-25-25 25',stroke:'#fff','stroke-width':2,'stroke-linecap':'round',fill:'none'}); gR.appendChild(x); menu.closeEl=x;
+  const xh=mk('rect',{class:'hit',x:795,y:66,width:80,height:76,id:'menuClose'}); gR.appendChild(xh); xh.setAttribute('aria-label','닫기');
 })();
 function layoutMenu(){                                                  // 메뉴 상자를 캔버스(앱 화면)와 같은 영역에 맞춤
-  const r=cv.getBoundingClientRect(), b=$('menuBox'); b.style.left=r.left+'px'; b.style.top=r.top+'px'; b.style.width=r.width+'px'; b.style.height=r.height+'px';
+  const r=cv.getBoundingClientRect(), b=$('menuBox'), k=r.width/W; b.style.left=(r.left+OX*k)+'px'; b.style.top=r.top+'px'; b.style.width=(SAFE_W*k)+'px'; b.style.height=r.height+'px';
+  menu.shift=OX*VB_W/SAFE_W; menu.gL.setAttribute('transform',`translate(${-menu.shift} 0)`); menu.gR.setAttribute('transform',`translate(${menu.shift} 0)`);
 }
 function renderMenu(){
   const n=MENU_ITEMS.length, p=menu.p, rv=menu.rv, u=rv*(.2+(n-1)*STAG+ITEM_DUR);   // u: 마지막 항목 등장이 끝나는 시점이 rv=1
@@ -432,9 +466,10 @@ function confirmMenu(i){
   el.addEventListener('pointerup',e=>{ const d=menu.drag; menu.drag=null; if(!d) return;
     if(d.moved){ const fling=-d.v*VB_H/d.r.height*120/SPACING; setMenuTarget(Math.round(menu.p+Math.max(-1,Math.min(1,fling)))); return; }     // 놓으면 가장 가까운 선택점에 스냅 (바로 이동하지 않음)
     const [x,y]=[d.sx,d.sy];
-    if(x>795&&y<142) return closeMenu();                                                                                                    // X
-    let hit=-1; MENU_ITEMS.forEach((_,i)=>{ const a=(i-menu.p)*PHI, cy=ARC.cy+ARC.r*Math.sin(a), cx=ARC.cx+ARC.r*Math.cos(a); if(Math.abs(y-cy)<48&&x>cx-30&&x<cx+520) hit=i; });
-    if(hit<0&&x>460&&x<830&&y>760&&y<990&&Math.round(menu.p)===2) hit=2;                                                                    // 대표 오브제 터치
+    const xr=x-menu.shift, xl=x+menu.shift;
+    if(xr>795&&y<142) return closeMenu();                                                                                                    // X
+    let hit=-1; MENU_ITEMS.forEach((_,i)=>{ const a=(i-menu.p)*PHI, cy=ARC.cy+ARC.r*Math.sin(a), cx=ARC.cx+ARC.r*Math.cos(a); if(Math.abs(y-cy)<48&&xl>cx-30&&xl<cx+520) hit=i; });
+    if(hit<0&&xr>460&&xr<830&&y>760&&y<990&&Math.round(menu.p)===2) hit=2;                                                                    // 대표 오브제 터치
     if(hit<0) return;
     if(Math.abs(hit-menu.p)<.35) confirmMenu(hit); else setMenuTarget(hit);                                                                 // 가운데가 아니면 먼저 가운데로 (선택 확정은 한 번 더)
   });
