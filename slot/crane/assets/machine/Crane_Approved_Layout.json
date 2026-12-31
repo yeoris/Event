@@ -1,0 +1,221 @@
+{
+  "canvas": [
+    1024,
+    1536
+  ],
+  "source": "Crane_Ivory_Empty_Transparent.png (frozen approved raw master, do not regenerate)",
+  "windowClip": {
+    "left": 151,
+    "top": 395,
+    "right": 870,
+    "bottom": 1044
+  },
+  "rearGuard": {
+    "topL": [
+      175,
+      885
+    ],
+    "topR": [
+      414,
+      885
+    ],
+    "bottomL": [
+      175,
+      991
+    ],
+    "bottomR": [
+      414,
+      991
+    ]
+  },
+  "rightGuard": {
+    "topRear": [
+      414,
+      885
+    ],
+    "topFront": [
+      395,
+      918
+    ],
+    "bottomRear": [
+      414,
+      991
+    ],
+    "bottomFront": [
+      395,
+      1044
+    ]
+  },
+  "holePolygon": [
+    [
+      187,
+      998
+    ],
+    [
+      390,
+      998
+    ],
+    [
+      390,
+      1040
+    ],
+    [
+      166,
+      1040
+    ]
+  ],
+  "rearShelf": {
+    "x": [
+      178,
+      414
+    ],
+    "y": [
+      957,
+      991
+    ]
+  },
+  "dropTarget": [
+    278,
+    1017
+  ],
+  "claw": {
+    "sourceCrop": [
+      70,
+      33,
+      520,
+      635
+    ],
+    "previewRect": [
+      449,
+      418,
+      335,
+      409
+    ],
+    "topPivot": [
+      614,
+      418
+    ],
+    "openJawCenter": [
+      613,
+      820
+    ]
+  },
+  "capsulePalette": {
+    "pinkCrop": [
+      65,
+      45,
+      438,
+      443
+    ],
+    "creamCrop": [
+      108,
+      45,
+      434,
+      440
+    ]
+  },
+  "initialLayoutApprox": [
+    [
+      "cream",
+      249,
+      911,
+      106
+    ],
+    [
+      "pink",
+      340,
+      888,
+      106
+    ],
+    [
+      "cream",
+      405,
+      902,
+      104
+    ],
+    [
+      "pink",
+      449,
+      817,
+      110
+    ],
+    [
+      "cream",
+      573,
+      814,
+      108
+    ],
+    [
+      "pink",
+      688,
+      816,
+      109
+    ],
+    [
+      "cream",
+      793,
+      840,
+      107
+    ],
+    [
+      "cream",
+      511,
+      886,
+      110
+    ],
+    [
+      "pink",
+      622,
+      876,
+      112
+    ],
+    [
+      "cream",
+      723,
+      888,
+      113
+    ],
+    [
+      "pink",
+      816,
+      900,
+      112
+    ],
+    [
+      "pink",
+      469,
+      962,
+      114
+    ],
+    [
+      "cream",
+      577,
+      950,
+      112
+    ],
+    [
+      "cream",
+      675,
+      969,
+      114
+    ],
+    [
+      "pink",
+      797,
+      980,
+      116
+    ]
+  ],
+  "brandPlaque": {
+    "x": 305,
+    "y": 1095,
+    "width": 412,
+    "height": 50,
+    "textCenter": [
+      511,
+      1120
+    ],
+    "note": "blank master; render client brand text as runtime layer, do not bake into machine."
+  },
+  "note": "Preview coordinates approximate: keep floor behind chute clear of opening; left rear capsules occluded by acrylic. All coords are in original 1024x1536 pixel basis and scale uniformly with machine. Actual motion/colliders must be verified."
+}

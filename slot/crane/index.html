@@ -65,24 +65,25 @@ Object.keys(BG).forEach(k=>load('bg_'+k,BG[k]));
 
 /* 머신 좌표계(= Crane_Ivory 1024x1536 PNG 픽셀). 본체 bbox: x88~932, y124~1412 */
 const M={bx:88,by:124,bw:844,bh:1288,cx:510};
-const WIN={x0:176,x1:848,y0:396,y1:1040};            // 유리창 안쪽(집게·캡슐이 보이는 영역)
-const FLOOR=1008, CHUTE={x:512,y:1262,clip:[296,1186,432,150]};
+const HOLE={x:278,y:1017};   // 승인 레이아웃: 왼쪽 앞 배출 구멍(낙하 중심 278,1017)
+const GUARD={rear:[[175,885],[414,885],[414,991],[175,991]],right:[[414,885],[395,918],[395,1044],[414,991]]};   // 뒤·오른쪽 L자 아크릴
+const WIN={x0:151,x1:870,y0:395,y1:1044};            // 유리창 안쪽(집게·캡슐이 보이는 영역)
+const FLOOR=1030, CHUTE={x:512,y:1262,clip:[296,1186,432,150]};
 const CLAW={sw:516,sh:633,hx:315,top:33,srcW:627};   // Claw_Open 기준 (머리 중심 x, 위쪽 y)
 const CAPSRC={p:[66,45,435,441],c:[108,45,432,438]};
-const CX_MIN=345, CX_MAX=690, CLAW_TOP=402;
+const CX_MIN=480, CX_MAX=690, CLAW_TOP=402;
 
 /* ---------- 상태 ---------- */
 let W=0,H=0,DPR=1,prof='pad',U=1,ms=1,mox=0,moy=0;
 const S={state:'idle',cx:M.cx,d:.5,dy:0,open:1,cap:null,t:0,jx:0,jy:0,fall:null,chute:0,fade:0,res:null,locked:false,reset:0};
 let pile=[];
+const LAYOUT=[ // [종류,x,y,D] 승인 레이아웃. 앞 3개는 가드 뒤(고정·집기 불가)
+  ['c',249,911,106],['p',340,888,106],['c',405,902,104],
+  ['p',449,817,110],['c',573,814,108],['p',688,816,109],['c',793,840,107],
+  ['c',511,886,110],['p',622,876,112],['c',723,888,113],['p',816,900,112],
+  ['p',469,962,114],['c',577,950,112],['c',675,969,114],['p',797,980,116]];
 function buildPile(){
-  const rows=[ // [y, 크기, z, x들]
-    [1000,142,1,[262,392,522,652,772]],
-    [912,128,0,[300,424,548,672,780]],
-    [826,120,0,[362,486,610]],
-    [930,134,1,[326,456,586,716]]];
-  pile=[];let n=0;
-  rows.forEach(([y,D,z,xs])=>xs.forEach(x=>{pile.push({x:x+(Math.random()*10-5),y,D,z,c:(n++%2)?'c':'p',prize:PRIZES[(Math.random()*PRIZES.length)|0]});}));
+  pile=LAYOUT.map(([c,x,y,D],i)=>({c,x:x+(i<3?0:Math.random()*8-4),y,D,z:i<3?-1:(y<850?0:y<930?.5:1),prize:PRIZES[(Math.random()*PRIZES.length)|0]}));
 }
 buildPile();
 
@@ -134,7 +135,7 @@ function clawY0(d){return CLAW_TOP+(d-.5)*26;}
 function tipsBottom(dy,d){return clawY0(d)+dy+(CLAW.sh-CLAW.top)*clawScale(d)+CLAW.top*clawScale(d)*0;}
 function pickTarget(){
   let best=null;
-  pile.forEach(c=>{if(Math.abs(c.x-S.cx)<54&&Math.abs(c.z-S.d)<.55&&(!best||c.y<best.y))best=c;});
+  pile.forEach(c=>{if(c.z>=0&&Math.abs(c.x-S.cx)<54&&Math.abs(c.z-S.d)<.55&&(!best||c.y<best.y))best=c;});
   return best;
 }
 function doGrab(){
@@ -158,9 +159,9 @@ function step(dt){
     case 'descend':{const k=Math.min(1,t/1.1);S.dy=S.dyTarget*ease(k);S.open=1;if(k>=1){S.state='close';S.t=0;}break;}
     case 'close':{const k=Math.min(1,t/.35);S.open=1-k;if(k>=1){if(S.hit){S.cap=S.hit;pile.splice(pile.indexOf(S.hit),1);}S.state='rise';S.t=0;}break;}
     case 'rise':{const k=Math.min(1,t/1.1);S.dy=S.dyTarget*(1-ease(k));if(k>=1){S.dy=0;if(S.cap){S.state='travel';S.cx0=S.cx;}else{S.state='miss';}S.t=0;}break;}
-    case 'travel':{const k=Math.min(1,t/.8);S.cx=S.cx0+(M.cx-S.cx0)*ease(k);if(k>=1){S.state='release';S.t=0;}break;}
-    case 'release':{const k=Math.min(1,t/.3);S.open=k;if(k>=1){const cs=clawScale(S.d);S.fall={x:S.cx,y:tipsBottom(0,S.d)-S.cap.D*.32,vy:0,D:S.cap.D};S.cap.z=1;S.state='fall';S.t=0;}break;}
-    case 'fall':{const f=S.fall;f.vy+=2600*dt;f.y+=f.vy*dt;const fl=FLOOR-4;if(f.y>=fl){f.y=fl;if(f.vy>260){f.vy=-f.vy*.28;}else{S.state='toChute';S.t=0;}}break;}
+    case 'travel':{const k=Math.min(1,t/.8);S.cx=S.cx0+(HOLE.x-S.cx0)*ease(k);if(k>=1){S.state='release';S.t=0;}break;}
+    case 'release':{const k=Math.min(1,t/.3);S.open=k;if(k>=1){const cs=clawScale(S.d);S.fall={x:S.cx,y:tipsBottom(0,S.d)-S.cap.D*.32,vy:0,D:S.cap.D};S.state='fall';S.t=0;}break;}
+    case 'fall':{const f=S.fall;f.vy+=2600*dt;f.y+=f.vy*dt;if(f.y>=HOLE.y+f.D*.62){S.state='toChute';S.t=0;}break;}
     case 'toChute':{const k=Math.min(1,t/1.0);S.fade=k;if(k>=1){S.state='result';S.t=0;showResult(true,S.cap);}break;}
     case 'miss':{if(t>.5){S.state='result';S.t=0;showResult(false,null);}break;}
   }
@@ -171,7 +172,7 @@ function showResult(ok,cap){
   $('pT').textContent=ok?'CONGRATULATIONS':'아쉬워요!';$('pS').textContent=ok?'캡슐을 잡았어요':'이번에는 놓쳤어요. 다시 도전해 보세요';$('pP').textContent=ok?cap.prize:'—';
   S.res={ok,cap};$('pop').classList.add('on');
 }
-$('pOk').addEventListener('click',()=>{$('pop').classList.remove('on');S.cap=null;S.fall=null;S.fade=0;S.hit=null;S.open=1;S.cx=M.cx;S.d=.5;S.dy=0;if(pile.length<9)buildPile();S.state='idle';setLock(false);});
+$('pOk').addEventListener('click',()=>{$('pop').classList.remove('on');S.cap=null;S.fall=null;S.fade=0;S.hit=null;S.open=1;S.cx=560;S.d=.5;S.dy=0;if(pile.length<9)buildPile();S.state='idle';setLock(false);});
 
 /* ---------- 시트/토스트/이동 ---------- */
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1600);}
@@ -204,12 +205,15 @@ function draw(){
   const bg=IMG['bg_'+prof];const s=Math.max(W/bg.width,H/bg.height);g.drawImage(bg,(W-bg.width*s)/2,(H-bg.height*s)/2,bg.width*s,bg.height*s);
   // 머신
   g.drawImage(IMG.mach,mox,moy,1024*ms,1536*ms);
-  if(!PLATE) PLATE=Brand.makePatch(IMG.mach,[372,1104,280,36],362,662);
-  g.save();g.setTransform(DPR*ms,0,0,DPR*ms,DPR*mox,DPR*moy);g.drawImage(PLATE,372,1104);Brand.drawText(g,Brand.get(),512,1122,232,34);g.restore();   // 명패: 밑판 패치 + 글자 레이어
+  g.save();g.setTransform(DPR*ms,0,0,DPR*ms,DPR*mox,DPR*moy);Brand.drawText(g,Brand.get(),511,1120,372,34);g.restore();   // 명패: 승인본의 빈 금속판 위에 글자 레이어만
   // 유리창 내부 (머신 좌표계)
   g.save();g.beginPath();g.rect(mx(WIN.x0),my(WIN.y0),(WIN.x1-WIN.x0)*ms,(WIN.y1-WIN.y0)*ms);g.clip();
   g.setTransform(DPR*ms,0,0,DPR*ms,DPR*mox,DPR*moy);
-  pile.filter(c=>c.z===0).sort((a,b)=>a.y-b.y).forEach(c=>cap(c.c,c.x,c.y,c.D));
+  pile.filter(c=>c.z<0).forEach(c=>cap(c.c,c.x,c.y,c.D));
+  g.save();g.setTransform(DPR,0,0,DPR,0,0);   // 아크릴 가드: 승인 본체 그림을 반투명으로 다시 얹어 뒤쪽 캡슐이 아크릴 뒤로 보이게
+  [GUARD.rear,GUARD.right].forEach(P=>{g.save();g.beginPath();P.forEach(([x,y],k)=>k?g.lineTo(mx(x),my(y)):g.moveTo(mx(x),my(y)));g.closePath();g.clip();g.globalAlpha=.42;g.drawImage(IMG.mach,mox,moy,1024*ms,1536*ms);g.restore();});
+  g.restore();
+  pile.filter(c=>c.z>=0&&c.z<1).sort((a,b)=>a.y-b.y).forEach(c=>cap(c.c,c.x,c.y,c.D));
   drawClaw();
   pile.filter(c=>c.z===1).sort((a,b)=>a.y-b.y).forEach(c=>cap(c.c,c.x,c.y,c.D));
   if(S.fall&&S.state!=='toChute'&&S.state!=='result')cap(S.cap.c,S.fall.x,S.fall.y,S.fall.D);
@@ -228,7 +232,7 @@ function draw(){
   const m=IMG.man,sx=63,sy=9,sw=240,sh=999;const hf=prof==='phone'?.347:.389,cxf=prof==='phone'?.877:.852,bf=prof==='phone'?.846:.868;
   const hh=H*hf,ww=hh*sw/sh;g.drawImage(m,sx,sy,sw,sh,W*cxf-ww/2,H*bf-hh,ww,hh);
 }
-let PLATE=null,last=0;
+let last=0;
 function loop(ts){requestAnimationFrame(loop);if(document.hidden){last=0;return;}const dt=last?Math.min(.05,(ts-last)/1000):0;last=ts;if(need>0)return;step(dt);draw();}
 fit();requestAnimationFrame(loop);
 window.__crane={S,pile:()=>pile,setX:x=>{S.cx=x},grab:doGrab,get need(){return need},prof:()=>prof};
