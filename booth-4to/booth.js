@@ -347,6 +347,13 @@
     resetTimer = setInterval(() => { left--; if (left <= 0) { goHome(); return; } el.textContent = left + '초 후 처음으로'; }, 1000);
   }
   $('p-restart').addEventListener('click', goHome);
+  // 안드로이드 앱(Lucky 4TO Booth APK) 안에서는 '기기에 저장'을 갤러리 저장으로 연결
+  saveBtn.addEventListener('click', (e) => {
+    if (window.Lucky4TO && typeof window.Lucky4TO.saveImage === 'function' && saveBtn.href) {
+      e.preventDefault();
+      window.Lucky4TO.saveImage(saveBtn.getAttribute('href'));
+    }
+  });
   qrRetry.addEventListener('click', () => setupQr(++qrSession));
 
   async function setupQr(session) {
@@ -429,6 +436,12 @@
     stopStream(); // 다음 참가자 시작 전 카메라를 닫음
     resetCurtain();
   }
+
+  // 안드로이드 뒤로가기: 촬영·출력 화면이면 처음으로, 커튼 화면이면 앱이 처리
+  window.lucky4toBack = function () {
+    if (!camScreen.hidden || !printScreen.hidden) { goHome(); return true; }
+    return false;
+  };
 
   /* ═════════ 시작 ═════════ */
   loadStickers(params.get('stickers'));
