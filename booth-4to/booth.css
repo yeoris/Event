@@ -1,0 +1,147 @@
+/* Lucky 4TO Booth — 새 UI (분리 모듈)
+   기준 시안: visual/previews/Camera_Latest_20261231.png (941×1670)
+   모든 좌표는 시안 px × --u 로 환산합니다. --u 는 기기의 실제 가용 영역(safe-area 제외)에
+   시안 비율을 맞춘 배율이라, 절대 픽셀을 고정하지 않고 세로 9:16 · 3:4 · 10:16 모두 같은 관계를 유지합니다.
+   이미지 늘리기·배경 블러 없음. 남는 영역은 같은 단색 배경으로 채웁니다. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#100b0d;color:#fff}
+body{
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+  --vh:100vh;
+  font-family:Georgia,"Times New Roman","Noto Serif",serif;
+}
+@supports (height:100dvh){body{--vh:100dvh}}
+.hidden{display:none!important}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+
+/* 공통 화면 + 배율 박스 */
+.screen{position:fixed;inset:0;display:grid;place-items:center;
+  padding:var(--st) var(--sr) var(--sb) var(--sl);overflow:hidden}
+.screen .box{position:relative;flex:none;
+  --u:min(calc((100vw - var(--sl) - var(--sr)) / 941),calc((var(--vh) - var(--st) - var(--sb)) / 1670));
+  width:calc(941 * var(--u));height:calc(1670 * var(--u))}
+
+/* ───────── 촬영 화면 ───────── */
+.cam{background:#62010f}
+.cam .ic{position:absolute;color:#fff;display:grid;place-items:center}
+.cam .ic svg{display:block;width:100%;height:100%}
+.cam .back{left:calc(40 * var(--u));top:calc(55 * var(--u));width:calc(52 * var(--u));height:calc(68 * var(--u));padding:calc(12 * var(--u)) calc(13 * var(--u))}
+.cam .menu{left:calc(833 * var(--u));top:calc(58 * var(--u));width:calc(72 * var(--u));height:calc(62 * var(--u));padding:calc(13 * var(--u)) calc(12 * var(--u))}
+.cam .logo{position:absolute;left:calc(389 * var(--u));top:calc(33 * var(--u));width:calc(164 * var(--u));height:auto;pointer-events:none;user-select:none}
+.cam .shot{position:absolute;right:calc(58 * var(--u));top:calc(176 * var(--u));
+  font-style:italic;font-weight:700;font-size:calc(27 * var(--u));letter-spacing:.14em;color:#fff7ec;white-space:nowrap;line-height:1}
+.cam .shot .gap{display:inline-block;width:calc(18 * var(--u))}
+
+.cam .frame{position:absolute;left:calc(34 * var(--u));top:calc(226 * var(--u));width:calc(876 * var(--u));height:calc(688 * var(--u));
+  background:#0b0812;border:calc(8 * var(--u)) solid #fbf2e2;display:flex;flex-direction:column}
+.cam .viewport{position:relative;flex:1;overflow:hidden;background:#0b0812;display:grid;place-items:center}
+/* 실제 촬영 크롭 비율과 같은 창: 1×4 = 16:10 가로 사진, 2×2 = 4:5 세로 사진 (기존 합성 규격) */
+.cam .vbox{position:relative;overflow:hidden;background:#000;aspect-ratio:16/10;width:100%;max-height:100%}
+.cam[data-layout="2x2"] .vbox{aspect-ratio:4/5;width:auto;height:100%}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.cam .countdown{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:-apple-system,BlinkMacSystemFont,"Pretendard",sans-serif;font-size:calc(200 * var(--u));font-weight:900;
+  color:rgba(255,255,255,.62);text-shadow:0 8px 28px rgba(0,0,0,.42);pointer-events:none}
+.cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .14s ease}
+.cam .flash.on{opacity:.96}
+.cam .cam-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(22 * var(--u));
+  background:rgba(11,8,18,.86);text-align:center;padding:calc(40 * var(--u));font-size:calc(28 * var(--u));font-family:-apple-system,BlinkMacSystemFont,"Pretendard",sans-serif;line-height:1.45}
+.cam .cam-msg p{margin:0}
+.cam .cam-msg-btns{display:flex;gap:calc(18 * var(--u))}
+.cam .cam-msg-btns button{min-height:calc(64 * var(--u));padding:0 calc(28 * var(--u));border-radius:999px;border:calc(3 * var(--u)) solid #fbf2e2;font-weight:700}
+.cam .cam-msg-btns #cam-retry{background:#fbf2e2;color:#62010f}
+.cam .corner{position:absolute;width:calc(34 * var(--u));height:calc(34 * var(--u));border:0 solid #f8e200;pointer-events:none}
+.cam .corner.tr{right:calc(22 * var(--u));top:calc(21 * var(--u));border-top-width:calc(4 * var(--u));border-right-width:calc(4 * var(--u))}
+.cam .corner.bl{left:calc(22 * var(--u));bottom:calc(22 * var(--u));border-bottom-width:calc(4 * var(--u));border-left-width:calc(4 * var(--u))}
+
+/* 검은 바 한 줄: 왼쪽 썸네일 4장 · 오른쪽 3s/5s/7s, 같은 시각 중심선 */
+.cam .bar{position:relative;flex:none;height:calc(87 * var(--u));background:#141117;border-top:1px solid #312f35;
+  display:flex;align-items:center;justify-content:space-between;padding:0 calc(36 * var(--u)) 0 calc(75 * var(--u))}
+.cam .thumbs{display:flex;gap:calc(15 * var(--u))}
+.cam .thumbs span{width:calc(66 * var(--u));height:calc(60 * var(--u));border:calc(2.6 * var(--u)) solid #fff;border-radius:calc(6 * var(--u));
+  background:#0e0c11 center/cover no-repeat}
+.cam .timers{position:relative;display:flex;align-items:center;gap:calc(28 * var(--u))}
+.cam .t{display:flex;align-items:baseline;font-style:italic;font-weight:700;color:#fff;line-height:1;padding:calc(6 * var(--u)) calc(4 * var(--u))}
+.cam .t b{font-size:calc(40 * var(--u))}
+.cam .t small{font-size:calc(30 * var(--u));margin-left:calc(1 * var(--u))}
+.cam .sep{display:block;width:calc(2 * var(--u));height:calc(32 * var(--u));background:#fff;opacity:.95}
+.cam .pencil{position:absolute;width:calc(88 * var(--u));height:calc(62 * var(--u));left:0;top:50%;
+  transform:translate(-50%,-50%) rotate(-4deg);pointer-events:none;transition:left .22s ease}
+.cam .shooting .t{cursor:default}
+
+/* PHOTO SHOOT! 원본 스티커 (프레임 좌상단에 걸침) */
+.cam .photoshoot{position:absolute;left:calc(40 * var(--u));top:calc(132 * var(--u));width:calc(240 * var(--u));height:auto;pointer-events:none;user-select:none}
+
+/* FRAME 그룹: 카메라 프레임 하단과 셔터 사이의 시각적 중앙 */
+.cam .frames{position:absolute;left:0;right:0;top:calc(983 * var(--u));height:calc(160 * var(--u))}
+.cam .frame-tag{position:absolute;left:calc(250 * var(--u));top:calc(43 * var(--u));width:calc(147 * var(--u));height:calc(38 * var(--u));
+  display:grid;place-items:center;font-style:italic;font-weight:700;font-size:calc(28 * var(--u));color:#6a0812;letter-spacing:.01em;line-height:1}
+.cam .frame-tag::before{content:"";position:absolute;inset:0;background:#f6e9d8;transform:skewX(-14deg);z-index:-1;border-radius:calc(2 * var(--u))}
+.cam .frame-tag{isolation:isolate}
+.cam .fopt{position:absolute;top:0;color:#fff;display:block}
+.cam .fopt::before{content:"";position:absolute;border:calc(4 * var(--u)) solid transparent;border-radius:calc(14 * var(--u))}
+.cam .fopt[aria-pressed="true"]::before{border-color:#f8e200}
+.cam .fopt svg{position:absolute;display:block}
+.cam .flabel{position:absolute;left:0;right:0;font-style:italic;font-size:calc(29 * var(--u));text-align:center;white-space:nowrap;color:#fff7ec;line-height:1}
+.cam .f14{left:calc(435 * var(--u));width:calc(96 * var(--u));height:calc(160 * var(--u))}
+.cam .f14::before{left:0;top:0;width:calc(96 * var(--u));height:calc(126 * var(--u))}
+.cam .f14 svg{left:calc(29.5 * var(--u));top:calc(15 * var(--u));width:calc(37 * var(--u));height:calc(98 * var(--u))}
+.cam .f14 .flabel{top:calc(138 * var(--u))}
+.cam .f22{left:calc(564 * var(--u));width:calc(117 * var(--u));height:calc(160 * var(--u))}
+.cam .f22::before{left:0;top:0;width:calc(117 * var(--u));height:calc(126 * var(--u))}
+.cam .f22 svg{left:calc(10 * var(--u));top:calc(12 * var(--u));width:calc(97 * var(--u));height:calc(99 * var(--u))}
+.cam .f22 .flabel{top:calc(132 * var(--u))}
+.cam .fopt:disabled{cursor:default}
+
+/* 하단 중앙 원형 셔터 */
+.cam .shutter{position:absolute;left:calc(357 * var(--u));top:calc(1272 * var(--u));width:calc(222 * var(--u));height:calc(222 * var(--u));
+  border-radius:50%;border:calc(7 * var(--u)) solid #fff;display:grid;place-items:center}
+.cam .shutter span{display:block;width:calc(190 * var(--u));height:calc(190 * var(--u));border-radius:50%;background:#fff;transition:transform .12s ease}
+.cam .shutter:active span{transform:scale(.94)}
+.cam .shutter:disabled{cursor:default}
+.cam .shutter:disabled span{opacity:.55}
+
+/* ───────── 출력 화면 (레이어 구조 · 배치 보류) ─────────
+   background → 배경 로고·별빛·스티커 → 실제 4컷 사진지 → 앞쪽 배출구(슬롯 마스크) → QR·저장·재시작 UI */
+.print{background:#a1010b}
+.print .box{height:calc(1672 * var(--u))}
+.print .p-layer{position:absolute;inset:0;pointer-events:none}
+.print .p-logo{position:absolute;left:calc(236 * var(--u));top:calc(44 * var(--u));width:calc(350 * var(--u))}
+.print .star{position:absolute;opacity:.95}
+.print .s1{left:calc(80 * var(--u));top:calc(40 * var(--u));width:calc(70 * var(--u))}
+.print .s2{left:calc(136 * var(--u));top:calc(196 * var(--u));width:calc(26 * var(--u))}
+.print .s3{left:calc(684 * var(--u));top:calc(190 * var(--u));width:calc(48 * var(--u))}
+.print .s4{left:calc(86 * var(--u));top:calc(872 * var(--u));width:calc(48 * var(--u))}
+.print .p-stickers img{position:absolute;left:0;top:0;transform-origin:50% 50%;max-width:none}
+.print .p-outlet{position:absolute;left:calc(124 * var(--u));top:calc(360 * var(--u));width:calc(733 * var(--u));pointer-events:none}
+/* 사진지는 배출구 슬롯 선 아래에서만 보입니다 (슬롯 마스크) */
+.print .p-paper-clip{position:absolute;left:0;right:0;top:calc(467 * var(--u));bottom:0;overflow:hidden;pointer-events:none}
+.print .p-paper{position:absolute;left:50%;top:0;display:block;transform:translate(-50%,-102%);box-shadow:0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(40,0,0,.45)}
+.print .p-paper.out{transition:transform 3.2s cubic-bezier(.33,.0,.2,1);transform:translate(-50%,0)}
+.print .p-ui{position:absolute;left:calc(60 * var(--u));right:calc(60 * var(--u));top:calc(1290 * var(--u));height:calc(330 * var(--u));
+  display:flex;align-items:center;justify-content:center;gap:calc(40 * var(--u));
+  font-family:-apple-system,BlinkMacSystemFont,"Pretendard",sans-serif}
+.print .p-qr{background:#fff;color:#1a0e11;padding:calc(14 * var(--u));border-radius:calc(14 * var(--u));display:flex;flex-direction:column;align-items:center;gap:calc(6 * var(--u));
+  font-size:calc(20 * var(--u));font-weight:800}
+.print .p-qr canvas{display:block;width:calc(230 * var(--u));height:calc(230 * var(--u))}
+.print .p-actions{display:flex;flex-direction:column;align-items:stretch;gap:calc(14 * var(--u));width:calc(330 * var(--u))}
+.print .p-status{margin:0;font-size:calc(22 * var(--u));line-height:1.45;color:#ffe9e2;min-height:1em}
+.print .p-btn{display:flex;align-items:center;justify-content:center;min-height:calc(68 * var(--u));border-radius:999px;background:#fbf2e2;color:#62010f;
+  font-weight:800;font-size:calc(26 * var(--u));text-decoration:none;border:calc(3 * var(--u)) solid #fbf2e2}
+.print .p-btn.ghost{background:transparent;color:#fbf2e2}
+.print .p-timer{margin:0;text-align:center;font-size:calc(21 * var(--u));color:#ffd8d0}
+
+/* ───────── 커튼 시작 화면 (V3 원본 스타일 그대로) ───────── */
+.stage{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,calc(var(--vh) * .75));height:var(--vh);
+  z-index:10;overflow:hidden}
+@media (max-aspect-ratio:3/4){.stage{width:100vw}}
+#cloth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#start{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);background:none;border:none;padding:16px 22px;cursor:pointer;
+  font-family:Arial,sans-serif;font-size:clamp(18px,3vh,36px);white-space:nowrap;color:#fff;font-style:italic;z-index:5;
+  animation:blink 1.6s ease-in-out infinite;transition:opacity .1s}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+.stage.play #start{opacity:0;animation:none;pointer-events:none}
+.stage.done{display:none}
+@media (prefers-reduced-motion:reduce){#start{animation:none}}

@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "format": "phone",
+  "width": 941,
+  "height": 1672,
+  "coordinateSystem": "normalized center coordinates; scale is sticker width / stage width; angle degrees clockwise; z bottom-to-top",
+  "stickers": [
+    {
+      "key": "GraphicLuckyYou",
+      "x": 0.0614,
+      "y": 0.3145,
+      "scale": 0.2239,
+      "angle": 32.99,
+      "z": 0
+    },
+    {
+      "key": "Graphic4TO",
+      "x": 0.94,
+      "y": 0.4957,
+      "scale": 0.4002,
+      "angle": 14.03,
+      "z": 1
+    },
+    {
+      "key": "KeepTheMoment",
+      "x": 0.8166,
+      "y": 0.4997,
+      "scale": 0.2595,
+      "angle": 0.03,
+      "z": 2
+    },
+    {
+      "key": "Ribbon",
+      "x": 0.151,
+      "y": 0.8211,
+      "scale": 0.2597,
+      "angle": 0.06,
+      "z": 3
+    },
+    {
+      "key": "GraphicGoodTimes",
+      "x": 0.1486,
+      "y": 0.8811,
+      "scale": 0.2599,
+      "angle": -0.12,
+      "z": 4
+    },
+    {
+      "key": "VinylRecord",
+      "x": 0.8189,
+      "y": 0.8565,
+      "scale": 0.3511,
+      "angle": -0.0,
+      "z": 5
+    },
+    {
+      "key": "GraphicKeep",
+      "x": 0.814,
+      "y": 0.8605,
+      "scale": 0.1225,
+      "angle": 0.04,
+      "z": 6
+    },
+    {
+      "key": "GraphicPhotoShoot",
+      "x": 0.7874,
+      "y": 0.9491,
+      "scale": 0.4734,
+      "angle": -12.99,
+      "z": 7
+    }
+  ]
+}

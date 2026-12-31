@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "format": "phone",
+  "width": 941,
+  "height": 1672,
+  "coordinateSystem": "normalized center coordinates; scale is sticker width / stage width; angle degrees clockwise; z bottom-to-top",
+  "stickers": [
+    {
+      "key": "RetroLuckyCherries",
+      "x": 0.1486,
+      "y": 0.3826,
+      "scale": 0.26,
+      "angle": -14.0,
+      "z": 0
+    },
+    {
+      "key": "4TOClub",
+      "x": 0.8117,
+      "y": 0.4888,
+      "scale": 0.4738,
+      "angle": 0.01,
+      "z": 1
+    },
+    {
+      "key": "RetroSnapshot",
+      "x": 0.1849,
+      "y": 0.7952,
+      "scale": 0.482,
+      "angle": -0.99,
+      "z": 2
+    },
+    {
+      "key": "GraphicPhotoShoot",
+      "x": 0.7487,
+      "y": 0.9028,
+      "scale": 0.4897,
+      "angle": -27.03,
+      "z": 3
+    },
+    {
+      "key": "GraphicKeep",
+      "x": 0.8866,
+      "y": 0.9668,
+      "scale": 0.26,
+      "angle": 0.04,
+      "z": 4
+    }
+  ]
+}
