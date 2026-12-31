@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#62010f">
+<title>Lucky 4TO Booth — 새 UI (분리 모듈)</title>
+<link rel="stylesheet" href="booth.css">
+</head>
+<body>
+<!--
+  Lucky 4TO Booth 새 UI (2026-12-31 인계 v4 기준)
+  기존 4컷 앱(/index.html)과 완전히 분리된 모듈입니다. 기존 파일은 건드리지 않습니다.
+  흐름: 커튼 시작 화면(V3) → 촬영 화면(Camera_Latest_20261231) → 출력 화면(레이어 구조만, 배치 보류)
+-->
+
+<!-- 1) 촬영 화면: 커튼 뒤에 깔려 있다가 커튼이 열리면 드러납니다 -->
+<main id="cam" class="screen cam" aria-label="촬영 화면" hidden>
+  <div class="box">
+    <button type="button" class="ic back" id="cam-back" aria-label="뒤로가기">
+      <svg viewBox="0 0 26 45" aria-hidden="true"><path d="M23 3 4 22.5 23 42" fill="none" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <img class="logo" src="assets/intro/logo.png" alt="Lucky 4TO Booth">
+    <button type="button" class="ic menu" id="cam-menu" aria-label="메뉴">
+      <svg viewBox="0 0 48 35" aria-hidden="true"><g stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M3 3h42M3 17.5h42M3 32h42"/></g></svg>
+    </button>
+    <div class="shot" id="shot-label" aria-live="polite">SHOT<span class="gap"></span>01/04</div>
+
+    <section class="frame" aria-label="카메라">
+      <div class="viewport" id="viewport">
+        <div class="vbox" id="vbox">
+          <video id="video" autoplay playsinline muted></video>
+          <div class="countdown hidden" id="countdown">3</div>
+          <div class="flash" id="flash"></div>
+        </div>
+        <div class="cam-msg hidden" id="cam-msg" role="alert">
+          <p id="cam-msg-text">카메라를 준비하고 있어요</p>
+          <div class="cam-msg-btns">
+            <button type="button" id="cam-retry">다시 시도</button>
+            <button type="button" id="cam-msg-back">뒤로가기</button>
+          </div>
+        </div>
+        <i class="corner tr" aria-hidden="true"></i>
+        <i class="corner bl" aria-hidden="true"></i>
+      </div>
+      <div class="bar">
+        <div class="thumbs" id="thumbs" aria-label="촬영 진행">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="timers" role="radiogroup" aria-label="타이머">
+          <button type="button" class="t" data-timer="3" role="radio" aria-checked="true"><b>3</b><small>s</small></button>
+          <i class="sep" aria-hidden="true"></i>
+          <button type="button" class="t" data-timer="5" role="radio" aria-checked="false"><b>5</b><small>s</small></button>
+          <i class="sep" aria-hidden="true"></i>
+          <button type="button" class="t" data-timer="7" role="radio" aria-checked="false"><b>7</b><small>s</small></button>
+          <svg class="pencil" id="pencil" viewBox="0 0 90 62" aria-hidden="true">
+            <path d="M47 4C26 3 6 13 4 30c-2 17 19 28 42 27 23-1 41-12 40-28C85 14 67 5 44 6c-9 0-18 2-25 6" fill="none" stroke="#f8e200" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+    <img class="photoshoot" src="assets/camera/PhotoShoot.png" alt="PHOTO SHOOT!">
+
+    <section class="frames" aria-label="프레임 선택">
+      <span class="frame-tag">FRAME</span>
+      <button type="button" class="fopt f14" data-layout="1x4" aria-pressed="true" aria-label="1×4 세로 스트립">
+        <svg viewBox="0 0 37 98" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><rect x="1.5" y="1.5" width="34" height="95" rx="2"/><path d="M1.5 25.3h34M1.5 49h34M1.5 72.8h34"/></g></svg>
+        <span class="flabel">1 × 4</span>
+      </button>
+      <button type="button" class="fopt f22" data-layout="2x2" aria-pressed="false" aria-label="2×2 두 열">
+        <svg viewBox="0 0 97 99" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4.5"><rect x="2.3" y="2.3" width="92.4" height="94.4" rx="11"/><path d="M48.5 2.3v94.4M2.3 49.5h92.4"/></g></svg>
+        <span class="flabel">2 × 2</span>
+      </button>
+    </section>
+
+    <button type="button" class="shutter" id="shutter" aria-label="촬영 시작"><span></span></button>
+  </div>
+</main>
+
+<!-- 2) 출력 화면: 레이어 순서만 명세대로. 최종 배치는 보류 상태 -->
+<section id="print" class="screen print" aria-label="출력 화면" hidden>
+  <div class="box">
+    <div class="p-layer p-bg-deco" aria-hidden="true">
+      <img class="p-logo" src="assets/intro/logo.png" alt="">
+      <img class="star s1" src="assets/intro/starburst.svg" alt="">
+      <img class="star s2" src="assets/intro/starburst.svg" alt="">
+      <img class="star s3" src="assets/intro/starburst.svg" alt="">
+      <img class="star s4" src="assets/intro/starburst.svg" alt="">
+    </div>
+    <div class="p-layer p-stickers" id="p-stickers" aria-hidden="true"></div>
+    <div class="p-paper-clip" id="p-paper-clip">
+      <img class="p-paper" id="p-paper" alt="촬영한 4컷 사진">
+    </div>
+    <img class="p-outlet" src="assets/print/SmokedSilver_Outlet_NoPaper.png" alt="">
+    <div class="p-ui">
+      <div class="p-qr">
+        <canvas id="qr-canvas" width="196" height="196" aria-label="다운로드 QR 코드"></canvas>
+        <span id="qr-label">QR 스캔 다운로드</span>
+      </div>
+      <div class="p-actions">
+        <p class="p-status" id="qr-status" aria-live="polite"></p>
+        <button type="button" class="p-btn hidden" id="qr-retry">QR 다시 만들기</button>
+        <a class="p-btn" id="p-save" download="lucky-4to.jpg">기기에 저장</a>
+        <button type="button" class="p-btn ghost" id="p-restart">처음으로</button>
+        <p class="p-timer" id="p-timer">90초 후 처음으로</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3) 커튼 시작 화면 (Curtain V3 동작 그대로) -->
+<div id="stage" class="stage">
+  <canvas id="cloth" aria-hidden="true"></canvas>
+  <button type="button" id="start">Tap to start</button>
+</div>
+
+<script src="qrcode.js"></script>
+<script src="booth.js"></script>
+</body>
+</html>

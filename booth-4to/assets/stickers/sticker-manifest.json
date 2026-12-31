@@ -1,0 +1,318 @@
+{
+  "editor": "4TO-sticker-editor-V4",
+  "version": 1,
+  "assets": [
+    {
+      "key": "4TOClub",
+      "path": "assets/stickers/4TOClub.png",
+      "width": 768,
+      "height": 370,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "7a490b575c67be5d829ca96c95b92553860f2f97ec0e23536c0ce918050d7c78"
+    },
+    {
+      "key": "Cherries",
+      "path": "assets/stickers/Cherries.png",
+      "width": 464,
+      "height": 466,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "d2ca6e2926dd20bbe2817bbd09ae5b3232f0f1c08f4f19e1c8255f0af886dce2"
+    },
+    {
+      "key": "DiscoBall",
+      "path": "assets/stickers/DiscoBall.png",
+      "width": 466,
+      "height": 475,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "259a1b3f82defe7e279c1f9d983d721d52777113381c69297702f551ae86c6e3"
+    },
+    {
+      "key": "FilmCamera",
+      "path": "assets/stickers/FilmCamera.png",
+      "width": 531,
+      "height": 480,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "beb40084d1d5da10bbefe55f6be703e23b0dfcf7c85e989b5e1625f7ecc3f33c"
+    },
+    {
+      "key": "GoodLuck",
+      "path": "assets/stickers/GoodLuck.png",
+      "width": 563,
+      "height": 379,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "92b9bff0ebda9735723169f075b2050ad07de7e3c0de82314bf2561ceeeb27e2"
+    },
+    {
+      "key": "Graphic4TO",
+      "path": "assets/stickers/Graphic4TO.png",
+      "width": 445,
+      "height": 450,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "838a1211e780523f20d667141e49f27eb7a3a28eef0e62662fdae4430bf014df"
+    },
+    {
+      "key": "GraphicGoodTimes",
+      "path": "assets/stickers/GraphicGoodTimes.png",
+      "width": 489,
+      "height": 487,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "44a1eba44c0785bd6f4e2bfab16820a2ece94d5cc360e4aa8a9b584684120f68"
+    },
+    {
+      "key": "GraphicInAFlash",
+      "path": "assets/stickers/GraphicInAFlash.png",
+      "width": 625,
+      "height": 360,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "aadde27333c95720f9e8eef507929d9551341801cda6460d4d40d6e58da50660"
+    },
+    {
+      "key": "GraphicKeep",
+      "path": "assets/stickers/GraphicKeep.png",
+      "width": 427,
+      "height": 481,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "b00e4a15cc152c606ff001210a939fd259035b8141305e2e9d287e5bdbc20372"
+    },
+    {
+      "key": "GraphicLuckyYou",
+      "path": "assets/stickers/GraphicLuckyYou.png",
+      "width": 268,
+      "height": 486,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "f0bba7208b5ea421f9e90e53e3c0b3c6455cec0ac7a2e8c27974a2ceb1ab660f"
+    },
+    {
+      "key": "GraphicPhotoShoot",
+      "path": "assets/stickers/GraphicPhotoShoot.png",
+      "width": 880,
+      "height": 360,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "fae9bf82b93f748ff5cc71b023170a5dcfe4bf4fdf461b01ee2b251dbc38bbb0"
+    },
+    {
+      "key": "InAFlash",
+      "path": "assets/stickers/InAFlash.png",
+      "width": 677,
+      "height": 346,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "43f8c3fc6adb90f8fbdfb04be0ec185d341d429fbfc520240be9f7a1306da3a9"
+    },
+    {
+      "key": "KeepTheMoment",
+      "path": "assets/stickers/KeepTheMoment.png",
+      "width": 677,
+      "height": 330,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "7d01cc473fbc60ed5e53cb5cc446375f84175c50b01361ccd23734c6d7b118bc"
+    },
+    {
+      "key": "MakeItAMemory",
+      "path": "assets/stickers/MakeItAMemory.png",
+      "width": 721,
+      "height": 333,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "b3f7109f0c44b3fde1822e18a698c553ceb43f363f379514c5d1662aa08d9642"
+    },
+    {
+      "key": "PhotoShoot",
+      "path": "assets/stickers/PhotoShoot.png",
+      "width": 759,
+      "height": 738,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "fc62d7469218df163b3730b4a62dc39fa2ad297786b943df21d46f4dfa8070b0"
+    },
+    {
+      "key": "PowPowPow",
+      "path": "assets/stickers/PowPowPow.png",
+      "width": 745,
+      "height": 899,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "863026217c625ec4813406f87cc3a0f2fce69d7ca70996b7ff1481e889e4e1d8"
+    },
+    {
+      "key": "RetroCola",
+      "path": "assets/stickers/RetroCola.png",
+      "width": 188,
+      "height": 507,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "2d1ed6341e97fb88e1d529168e2e05c5b22d8c3cc7152d1ffb200e1848231853"
+    },
+    {
+      "key": "RetroLips",
+      "path": "assets/stickers/RetroLips.png",
+      "width": 558,
+      "height": 447,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "56e56f796c9e0d4f8d91c257ce7fb1e11fbfe5a1168c31e9db1fdff0efb66bd7"
+    },
+    {
+      "key": "RetroLuckyCherries",
+      "path": "assets/stickers/RetroLuckyCherries.png",
+      "width": 476,
+      "height": 496,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "5957857677e3981d3869eec874c51caf5c18f2aa6b4dea4d5a1244f32a7b6935"
+    },
+    {
+      "key": "RetroMilkshake",
+      "path": "assets/stickers/RetroMilkshake.png",
+      "width": 308,
+      "height": 583,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "444cec4bc4fed6ef94f05df1cda9c300952e2efca600944498e6a383d097beee"
+    },
+    {
+      "key": "RetroPhotoSign",
+      "path": "assets/stickers/RetroPhotoSign.png",
+      "width": 310,
+      "height": 505,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "ea312f51e8666a020e23758ae4dc4c4e9ef9a15c1fcc4ab8635ae489d66dc2ae"
+    },
+    {
+      "key": "RetroSnapshot",
+      "path": "assets/stickers/RetroSnapshot.png",
+      "width": 577,
+      "height": 545,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "2d60179b54395834eae6a141f441c8117a37cef1674ada2a031aec83fd0ce6fd"
+    },
+    {
+      "key": "RetroThisWay",
+      "path": "assets/stickers/RetroThisWay.png",
+      "width": 583,
+      "height": 307,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "9273e95badb4aa2729dc03d5a66da8ceef159a139a2aff903f238925ea8fde30"
+    },
+    {
+      "key": "Ribbon",
+      "path": "assets/stickers/Ribbon.png",
+      "width": 559,
+      "height": 542,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "65d351b589662910b1ad777b6620e5b321293094d7add431fa39c4d951320a50"
+    },
+    {
+      "key": "Snap",
+      "path": "assets/stickers/Snap.png",
+      "width": 754,
+      "height": 321,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "4815992fda4d2d6edf4622bf9a55328a12707613da3cbb9d43cbbf9e410fc777"
+    },
+    {
+      "key": "VinylRecord",
+      "path": "assets/stickers/VinylRecord.png",
+      "width": 456,
+      "height": 489,
+      "alpha": true,
+      "alpha_min_max": [
+        0,
+        254
+      ],
+      "sha256": "a6e77593392a8fa8c31f6f307edb977795e933d7fd8b45cbddc43c321405d916"
+    }
+  ]
+}
